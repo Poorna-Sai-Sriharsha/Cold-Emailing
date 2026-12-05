@@ -1,0 +1,218 @@
+import { type ReactNode, type ButtonHTMLAttributes } from "react";
+import { X } from "lucide-react";
+import { initials } from "../lib/api";
+
+export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`card ${className}`}>{children}</div>;
+}
+
+export function Button({
+  children,
+  variant = "default",
+  size,
+  className = "",
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "default" | "primary" | "ghost"; size?: "sm" }) {
+  const v = variant === "primary" ? "btn-primary" : variant === "ghost" ? "btn-ghost" : "";
+  return (
+    <button className={`btn ${v} ${size === "sm" ? "btn-sm" : ""} ${className}`} {...rest}>
+      {children}
+    </button>
+  );
+}
+
+export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
+  const palette = ["#e8efe9", "#f6ecdd", "#ecebf5", "#e6eef4", "#f7eaea"];
+  const idx = name.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % palette.length;
+  return (
+    <div
+      className="flex shrink-0 items-center justify-center rounded-full border border-ink/5 font-medium text-ink2"
+      style={{ width: size, height: size, background: palette[idx], fontSize: size * 0.36 }}
+    >
+      {initials(name)}
+    </div>
+  );
+}
+
+export function ScoreRing({ score, size = 42 }: { score: number; size?: number }) {
+  const r = (size - 5) / 2;
+  const c = 2 * Math.PI * r;
+  const tone = score >= 70 ? "#1c3b2e" : score >= 45 ? "#a15c1e" : "#9a9ea4";
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }} title={`Match score ${score}/100`}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#eee8dd" strokeWidth="3" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={tone}
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeDasharray={`${(score / 100) * c} ${c}`}
+        />
+      </svg>
+      <span
+        className="absolute inset-0 flex items-center justify-center font-medium tabular-nums"
+        style={{ color: tone, fontSize: size * 0.31 }}
+      >
+        {score}
+      </span>
+    </div>
+  );
+}
+
+export function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="block">
+      <span className="label">{label}</span>
+      {children}
+      {hint ? <span className="mt-1 block text-[11.5px] leading-snug text-faint">{hint}</span> : null}
+    </label>
+  );
+}
+
+export function Tags({
+  values,
+  onChange,
+  placeholder,
+  options,
+}: {
+  values: string[];
+  onChange: (v: string[]) => void;
+  placeholder: string;
+  options?: string[];
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {options?.map((opt) => {
+        const on = values.includes(opt);
+        return (
+          <button
+            key={opt}
+            type="button"
+            onClick={() => onChange(on ? values.filter((v) => v !== opt) : [...values, opt])}
+            className={`rounded-md border px-2 py-1 text-[12px] transition ${
+              on
+                ? "border-forest/20 bg-forestsoft text-forest"
+                : "border-line bg-surface text-muted hover:border-ink/20"
+            }`}
+          >
+            {opt}
+          </button>
+        );
+      })}
+      {!options?.length ? (
+        <input
+          className="input"
+          placeholder={placeholder}
+          onKeyDown={(e) => {
+            const el = e.currentTarget;
+            if (e.key === "Enter" || e.key === ",") {
+              e.preventDefault();
+              const v = el.value.trim();
+              if (v && !values.includes(v)) onChange([...values, v]);
+              el.value = "";
+            }
+            if (e.key === "Backspace" && !el.value && values.length) onChange(values.slice(0, -1));
+          }}
+        />
+      ) : null}
+      {!options?.length && values.length ? (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {values.map((v) => (
+            <span key={v} className="chip">
+              {v}
+              <button type="button" onClick={() => onChange(values.filter((x) => x !== v))} className="text-faint hover:text-brick">
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function Empty({
+  icon,
+  title,
+  body,
+  action,
+}: {
+  icon?: ReactNode;
+  title: string;
+  body: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+      {icon ? <div className="mb-3 text-faint">{icon}</div> : null}
+      <h3 className="text-[21px]">{title}</h3>
+      <p className="mt-1.5 max-w-md text-[13.5px] leading-relaxed text-muted">{body}</p>
+      {action ? <div className="mt-5">{action}</div> : null}
+    </div>
+  );
+}
+
+export function Drawer({
+  open,
+  onClose,
+  children,
+  width = 560,
+}: {
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+  width?: number;
+}) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end">
+      <div className="absolute inset-0 bg-ink/20 backdrop-blur-[1px]" onClick={onClose} />
+      <div
+        className="slide-in relative h-full w-full overflow-y-auto border-l border-line bg-paper shadow-2xl"
+        style={{ maxWidth: width }}
+      >
+        <button
+          onClick={onClose}
+          className="absolute right-4 top-4 z-10 rounded-full border border-line bg-surface p-1.5 text-muted hover:text-ink"
+          aria-label="Close"
+        >
+          <X size={15} />
+        </button>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Toast({ message, tone }: { message: string; tone: "ok" | "err" }) {
+  return (
+    <div
+      className={`rise fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg border px-4 py-2.5 text-[13px] shadow-lg ${
+        tone === "ok" ? "border-forest/20 bg-forest text-white" : "border-brick/30 bg-brick text-white"
+      }`}
+    >
+      {message}
+    </div>
+  );
+}
+
+export function Row({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-2">
+      <span className="text-[12.5px] text-muted">{label}</span>
+      <span className="text-right text-[13px] text-ink">{value}</span>
+    </div>
+  );
+}

@@ -1,0 +1,35 @@
+{
+  "name": "founding",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Founding — a cold outreach tool for Indian startups. Profile, ranked founders, grounded emails, review and send.",
+  "scripts": {
+    "dev": "bun run dev.ts",
+    "dev:api": "bun --hot server/index.ts",
+    "dev:web": "vite",
+    "build": "vite build",
+    "start": "bun server/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "hono": "^4.6.14",
+    "lucide-react": "^0.468.0",
+    "mammoth": "^1.8.0",
+    "nodemailer": "^6.9.16",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "unpdf": "^0.12.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/bun": "^1.1.14",
+    "@types/nodemailer": "^6.4.17",
+    "@types/react": "^18.3.17",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

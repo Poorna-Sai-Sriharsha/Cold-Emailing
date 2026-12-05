@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #faf8f3;
+  --color-surface: #ffffff;
+  --color-ink: #17181b;
+  --color-ink2: #3c4147;
+  --color-muted: #6e7278;
+  --color-faint: #9a9ea4;
+  --color-line: #e8e2d6;
+  --color-line2: #f0ece3;
+  --color-forest: #1c3b2e;
+  --color-forest2: #2c5543;
+  --color-forestsoft: #eaf1ec;
+  --color-amber: #a15c1e;
+  --color-ambersoft: #fbf1e5;
+  --color-brick: #9b2c2c;
+  --color-bricksoft: #fbebeb;
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-paper text-ink font-sans text-[14.5px];
+  }
+  ::selection {
+    background: #d8e6dc;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-serif font-normal tracking-[-0.01em];
+  }
+  textarea,
+  input,
+  select {
+    font-family: inherit;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #d9d3c6 transparent;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-surface border border-line rounded-2xl;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-[13px] font-medium text-ink transition hover:border-ink/25 hover:bg-line2/60 disabled:opacity-40 disabled:pointer-events-none;
+  }
+  .btn-primary {
+    @apply border-forest bg-forest text-white hover:bg-forest2 hover:border-forest2;
+  }
+  .btn-ghost {
+    @apply border-transparent bg-transparent hover:bg-line2/70;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1 text-[12px];
+  }
+  .input {
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13.5px] text-ink outline-none transition placeholder:text-faint focus:border-forest/50 focus:ring-2 focus:ring-forest/10;
+  }
+  .label {
+    @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.09em] text-muted;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-md border border-line bg-line2/60 px-2 py-[3px] text-[11.5px] text-ink2;
+  }
+  .chip-green {
+    @apply border-forest/15 bg-forestsoft text-forest;
+  }
+  .chip-amber {
+    @apply border-amber/20 bg-ambersoft text-amber;
+  }
+  .chip-brick {
+    @apply border-brick/20 bg-bricksoft text-brick;
+  }
+  .stat {
+    @apply font-serif text-[30px] leading-none;
+  }
+  .divider {
+    @apply h-px w-full bg-line;
+  }
+  .mono {
+    font-family: var(--font-mono);
+    @apply text-[11.5px];
+  }
+  .linkish {
+    @apply text-forest underline decoration-forest/25 underline-offset-2 hover:decoration-forest;
+  }
+}
+
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: riseIn 0.22s ease-out both;
+}
+@keyframes slideIn {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.slide-in {
+  animation: slideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}

@@ -1,0 +1,13 @@
+node_modules
+dist
+.freebuff
+data/app.db
+data/outbox/
+*.eml
+data/app.db-journal
+data/app.db-wal
+data/app.db-shm
+.env
+.env.local
+.DS_Store
+*.log
