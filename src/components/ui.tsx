@@ -1,4 +1,4 @@
-import { type ReactNode, type ButtonHTMLAttributes } from "react";
+import { type ReactNode, type ButtonHTMLAttributes, useEffect } from "react";
 import { X } from "lucide-react";
 import { initials } from "../lib/api";
 
@@ -164,6 +164,11 @@ export function Empty({
   );
 }
 
+/**
+ * A centred modal: the founder card opens on top of the page rather than
+ * pushing in from the side, and closes on Escape, on the backdrop, or with the
+ * close button. While it is open the page behind it does not scroll.
+ */
 export function Drawer({
   open,
   onClose,
@@ -175,22 +180,39 @@ export function Drawer({
   children: ReactNode;
   width?: number;
 }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex justify-end">
-      <div className="absolute inset-0 bg-ink/20 backdrop-blur-[1px]" onClick={onClose} />
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6">
+      <div className="absolute inset-0 bg-ink/25 backdrop-blur-[2px]" onClick={onClose} />
       <div
-        className="slide-in relative max-h-[100dvh] w-full overflow-y-auto border-l border-line bg-paper shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Founder details"
+        className="pop-in relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-2xl"
         style={{ maxWidth: width }}
       >
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 z-10 rounded-full border border-line bg-surface p-1.5 text-muted hover:text-ink"
+          className="absolute right-3 top-3 z-20 rounded-full border border-line bg-surface p-1.5 text-muted hover:text-ink"
           aria-label="Close"
         >
           <X size={15} />
         </button>
-        {children}
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
       </div>
     </div>
   );
