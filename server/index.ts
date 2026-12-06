@@ -30,7 +30,7 @@ import {
 import { parseCsv, mapLeads } from "./csv.ts";
 import { seedDatabase } from "./seed.ts";
 import { rankAll, scorePerson, type PersonRow, type StartupRow } from "./match.ts";
-import { buildDraft, checkEmail, defaultBody, defaultSubject, aiLine, buildContext, groundLine, renderTemplate } from "./compose.ts";
+import { buildDraft, checkEmail, aiLine, buildContext, groundLine, renderTemplate } from "./compose.ts";
 import { emailCandidates, verifyEmail, EMAIL_COST_MODEL } from "./emailfind.ts";
 import { sendMail, pixel } from "./mailer.ts";
 import { parseCv, extractTextFromUpload } from "./extract.ts";
@@ -446,7 +446,7 @@ app.patch("/api/campaigns/:id", async (c) => {
 
 /* Import your own leads — the pool is the dataset plus whatever you bring. */
 
-app.get("/api/leads/template.csv", (c) => {
+app.get("/api/leads/template.csv", () => {
   const csv = [
     "name,email,company,role,domain,city,sector",
     "Aarav Sharma,aarav@example.com,Northwind Labs,Founder & CEO,northwindlabs.in,Bengaluru,AI/ML",
@@ -554,7 +554,6 @@ app.post("/api/drafts", async (c) => {
       ? { subject: campaign.subject ?? DEFAULT_TEMPLATE.subject, body: campaign.body ?? DEFAULT_TEMPLATE.body }
       : baseSettings.template;
   const settings: Settings = { ...baseSettings, template: template ?? null };
-  const startups = startupMap();
   const created: string[] = [];
   const skipped: string[] = [];
 
@@ -725,7 +724,7 @@ app.post("/api/drafts/:id/regenerate", async (c) => {
 });
 
 app.post("/api/drafts/preview", async (c) => {
-  const profile = requireProfile();
+  requireProfile();
   const settings = getSettings();
   const body = (await c.req.json()) as { subject?: string; body?: string };
   return c.json(checkEmail(body.subject ?? "", body.body ?? "", settings));
@@ -733,7 +732,7 @@ app.post("/api/drafts/preview", async (c) => {
 
 app.post("/api/send", async (c) => {
   const settings = getSettings();
-  const profile = requireProfile();
+  requireProfile();
   const body = (await c.req.json()) as { draftIds: string[]; to?: string };
   const results: { draftId: string; ok: boolean; detail: string; transport?: string }[] = [];
 
@@ -1084,7 +1083,7 @@ app.post("/api/template/reset", (c) => {
   return c.json({ template: DEFAULT_TEMPLATE });
 });
 
-app.get("/api/export.csv", (c) => {
+app.get("/api/export.csv", () => {
   const rows = db
     .query(
       `SELECT p.name, p.role, s.name AS startup, s.city, p.email, c.status, c.sent_at, c.opened_at, c.replied_at

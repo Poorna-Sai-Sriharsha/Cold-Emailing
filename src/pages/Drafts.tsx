@@ -15,7 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { Ctx } from "../App";
-import { api, del, patch, post, relTime } from "../lib/api";
+import { api, del, patch, post } from "../lib/api";
 import type { Campaign, Check, Draft } from "../lib/types";
 import { Avatar, Button, Card, Empty } from "../components/ui";
 

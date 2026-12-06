@@ -3,7 +3,6 @@ import {
   Search,
   Upload,
   MapPin,
-  Briefcase,
   Sparkles,
   Mail,
   Loader2,

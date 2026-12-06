@@ -53,7 +53,7 @@ const words = (s: string) =>
  * later used to ground the email, so the "why matched" chips and the email
  * sentence always agree.
  */
-export function scorePerson(profile: Profile, person: PersonRow, startup: StartupRow) {
+export function scorePerson(profile: Profile, _person: PersonRow, startup: StartupRow) {
   const reasons: Reason[] = [];
   const tags: string[] = JSON.parse(startup.tags || "[]");
   const profileSkills = profile.skills.map(norm);

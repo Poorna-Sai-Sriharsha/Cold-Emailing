@@ -815,7 +815,7 @@ app.patch("/api/campaigns/:id", async (c) => {
   return c.json({ campaign: await getCampaign(env, existing.id) });
 });
 
-app.get("/api/leads/template.csv", (c) => {
+app.get("/api/leads/template.csv", () => {
   const csv = [
     "name,email,company,role,domain,city,sector",
     "Aarav Sharma,aarav@example.com,Northwind Labs,Founder & CEO,northwindlabs.in,Bengaluru,AI/ML",
@@ -914,7 +914,6 @@ app.post("/api/drafts", async (c) => {
       ? { subject: campaign.subject ?? DEFAULT_TEMPLATE.subject, body: campaign.body ?? DEFAULT_TEMPLATE.body }
       : baseSettings.template;
   const settings: Settings = { ...baseSettings, template: template ?? null };
-  const startups = await startupMap(env);
   const created: string[] = [];
   const skipped: string[] = [];
 
