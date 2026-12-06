@@ -309,7 +309,7 @@ Every screen described here is in the README as a screenshot from one uninterrup
 
 ### Accounts, and what a send actually does
 
-The product is a tool for one job-seeker, not a multi-tenant SaaS, so an install has one workspace and any number of accounts that share it. A reviewer signs in with the sample account printed on the screen (`poorna@example.com` / `password123`), which the app provisions on first use, or creates their own account with any address; both land in the same founders, drafts and tracker. A duplicate address is refused with `409 That email already has an account. Sign in instead.` rather than a constraint error. I did not partition the data per account: that would be a team model I would have had to build and could not have justified in the time, and it would hide the run the screenshots show.
+The product is a tool for one job-seeker, not a multi-tenant SaaS, so an install has one workspace and any number of accounts that share it. A reviewer signs in with the sample account printed on the screen (`poorna@example.com` / `password123`), which the app provisions on first use, or creates their own account with any address; both land in the same founders, drafts and tracker. A duplicate address is refused with `409 That email already has an account. Sign in instead.` rather than a constraint error. I did not partition the data per account: that would be a team model I would have had to build and could not have justified in the time, and it would hide the run the screenshots show. Registration adds a way in and nothing else — it leaves the shared profile untouched, so the demo keeps the name and address it was seeded with until someone edits them on Your profile. My first version copied the new account's name onto the profile while it still read "Poorna", which meant the first reviewer to sign up would silently rename the demo for everyone; both runtimes now only create the account.
 
 The more important consequence is what the send button means in each runtime, because the brief is explicit that no founder may be emailed:
 
@@ -322,7 +322,7 @@ Credentials are stored per install in `data/app.db`, which is gitignored and nev
 
 ### Secrets, accounts and safety
 
-The account gates the workspace: passwords are hashed with PBKDF2 and a per-user salt, the session is an HttpOnly cookie marked Secure only when served over HTTPS, and every API route refuses an unauthenticated request. Accounts share the workspace: signing up adds a way in, not a separate set of data.
+The account gates the workspace: passwords are hashed with PBKDF2 and a per-user salt, the session is an HttpOnly cookie marked Secure only when served over HTTPS, and every API route refuses an unauthenticated request. Accounts share the workspace: signing up adds a way in, not a separate set of data, and it does not touch the shared profile.
 
 SMTP credentials live in the local database only, never in the repository, never in a client bundle, and the API returns a sentinel instead of the password. `.gitignore` excludes the database, the environment file and build output, and the project ships with an `.env.example` instead of an `.env`.
 

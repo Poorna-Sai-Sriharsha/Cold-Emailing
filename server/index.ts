@@ -203,7 +203,6 @@ app.post("/api/auth/register", async (c) => {
   const taken = db.query("SELECT id FROM users WHERE email = ?").get(email) as { id: string } | null;
   if (taken) return c.json({ error: "That email already has an account. Sign in instead." }, 409);
 
-  const total = userCount();
   const { hash, salt } = hashPassword(password);
   const id = randomUUID();
   db.query("INSERT INTO users (id, name, email, pass_hash, salt, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(
@@ -215,13 +214,8 @@ app.post("/api/auth/register", async (c) => {
     new Date().toISOString(),
   );
 
-  /* Only the first account on an install takes over the seeded sample profile;
-     accounts created later must not rename the profile everyone shares. */
-  const profile = getProfile();
-  if (total === 0 && profile && (!profile.name || profile.name === "Poorna")) {
-    saveProfile({ ...profile, name, email });
-  }
-
+  /* Registration adds a way in, not a profile edit: the seeded demo profile keeps
+     its name and email until someone changes them deliberately on Your profile. */
   const { token, expires } = createSession(id);
   c.header("Set-Cookie", sessionCookie(token, expires));
   logEvent("account", `${name} created an account`);

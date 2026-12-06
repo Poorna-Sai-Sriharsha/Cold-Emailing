@@ -589,7 +589,6 @@ app.post("/api/auth/register", async (c) => {
   const taken = await row<{ id: string }>(c.env, "SELECT id FROM users WHERE email = ?", email);
   if (taken) return c.json({ error: "That email already has an account. Sign in instead." }, 409);
 
-  const total = (await row<{ n: number }>(c.env, "SELECT COUNT(*) AS n FROM users"))?.n ?? 0;
   const { hash, salt } = await hashPassword(password);
   const id = crypto.randomUUID();
   await run(
@@ -598,13 +597,8 @@ app.post("/api/auth/register", async (c) => {
     id, name, email, hash, salt, new Date().toISOString(),
   );
 
-  /* Only the first account on an install takes over the seeded sample profile;
-     accounts created later must not rename the profile everyone shares. */
-  const profile = await getProfile(c.env);
-  if (total === 0 && profile && (!profile.name || profile.name === "Poorna")) {
-    await saveProfile(c.env, { ...profile, name, email });
-  }
-
+  /* Registration adds a way in, not a profile edit: the seeded demo profile keeps
+     its name and email until someone changes them deliberately on Your profile. */
   const { token, expires } = await createSession(c.env, id);
   c.header("Set-Cookie", sessionCookie(token, expires, new URL(c.req.url).protocol === "https:"));
   await logEvent(c.env, "account", `${name} created an account`);

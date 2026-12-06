@@ -28,6 +28,8 @@ password: password123
 
 **Every account on one install shares the same workspace** — one profile, one set of drafts, one tracker. Signing up does not partition the data, because a per-user split would be a team model this tool does not need. The sample account and any account you create see the same founders, drafts and sends.
 
+**Signing up does not rewrite that profile.** The seeded demo keeps the name and address it ships with (`Poorna`, `poorna@example.com`); renaming it is a deliberate edit on **Your profile**, so a reviewer creating an account cannot rename the demo everyone else sees.
+
 **On the hosted build, a send is captured, not delivered.** Cloudflare Workers have no SMTP socket, so the app composes the message in full, records it with `transport: "captured"` and serves that exact MIME message back as a downloadable `.eml` from Outreach. The guardrail is on either way, so the recipient is rewritten to the test inbox and the founder is only ever recorded as *intended*. Press Send, then open Outreach to see the contact, its timeline and the `.eml`.
 
 **To deliver a real email, run it locally.** The local build has a real SMTP client:
@@ -37,13 +39,14 @@ bun install
 bun run dev            # API on :3001, app on :5173
 ```
 
-Create the first account (it is then yours), open **Settings → SMTP**, and enter host `smtp.gmail.com`, port `587`, STARTTLS, your address and a 16-character Gmail **app password** (a normal account password is refused by Google: `535 5.7.8 BadCredentials`). Set **Test inbox** to your own address, keep the guardrail on, press **Test connection**, then send a draft. The message is delivered through your SMTP account, and the founder's address stays in the `intended` column.
+Create an account, put your own name and background in on **Your profile**, then open **Settings → SMTP** and enter host `smtp.gmail.com`, port `587`, STARTTLS, your address and a 16-character Gmail **app password** (a normal account password is refused by Google: `535 5.7.8 BadCredentials`). Set **Test inbox** to your own address, keep the guardrail on, press **Test connection**, then send a draft. The message is delivered through your SMTP account, and the founder's address stays in the `intended` column.
 
 Credentials are stored in `data/app.db` (gitignored) and are **per install, not per account** — if you pass this folder to someone else, clear the SMTP password in Settings first.
 
 | Proof, 6 December 2026 | What was run | Result |
 | --- | --- | --- |
 | A second account can be created | `POST /api/auth/register` with `reviewer-check@example.com` on production and preview, beside the sample account | `200`, and the sample account still signs in `200` |
+| Registering leaves the demo profile alone | fresh SQLite file, `POST /api/auth/register` as the only account, then `GET /api/bootstrap` | `profile.name` still `Poorna`, `profile.email` still `poorna@example.com` |
 | The sample account signs in | `POST /api/auth/login` with `poorna@example.com` | `200` on both environments; the app provisions that sample account on first sign-in |
 | A hosted send is captured | `scripts/smoke-hosted.sh` against production (34/34) | contact `transport: "captured"`, `.eml` download `200` and starts with `To: ` |
 | A local send is delivered | Settings → Gmail SMTP → Send, guardrail on, twice | `ok: true, transport: "smtp"`; contact `to: phtkgmz@gmail.com`, `intended: n••••@myjar.app` (masked), `status: sent`, `error: null` |
@@ -77,7 +80,7 @@ Each arrow is a real transition in the product, not a menu item: the profile is 
 
 | Screen | What it does |
 | --- | --- |
-| **Account** | Sign in or create an account — every account on an install shares one workspace. PBKDF2 password hashing, HttpOnly session cookie, every `/api` route closed without it. |
+| **Account** | Sign in or create an account — every account on an install shares one workspace, and signing up never rewrites the shared profile. PBKDF2 password hashing, HttpOnly session cookie, every `/api` route closed without it. |
 | **Your profile** | Upload a CV (PDF, DOCX or TXT) or type. Facts are extracted by the app itself into education, roles, skills, interests, target sectors, cities and stage. No model, no API key, nothing sent to a third party. |
 | **Find people** | All 292 founders ranked by a score built only from facts you share, with the reason and its point value shown. Filter by sector, city, stage, hiring and score. Import your own leads from a CSV. |
 | **Profile view** | The founder, the company, what they build, what stands out, every match reason with its evidence, the founder's background (see below), eight email candidates with live checks, and their contact history. |
@@ -416,7 +419,7 @@ What it does **not** cover: a model-written sentence (no Ollama on this machine 
 - Prior companies and education are only present for founders whose company publishes them (48 of 292). The rest show only what is verifiable.
 - Open tracking is a pixel. Apple Mail blocks most of them; replies are the number that matters.
 - Sending stops at a soft daily cap and a delay between messages. There is no timezone-aware window and no background worker.
-- Accounts share one workspace. Sign-up is open and the sample account always signs in, but there is no team model and no per-user partitioning of leads or sends.
+- Accounts share one workspace. Sign-up is open and the sample account always signs in, but there is no team model and no per-user partitioning of leads or sends. Registering an account never renames the demo profile; that is an edit on Your profile.
 - One follow-up per campaign, not a drip sequence. Due sends are listed for you to send, not sent on a timer.
 - The hosted build cannot open a mail socket, so it captures sends instead of delivering them. The local build is the one that sends for real.
 
