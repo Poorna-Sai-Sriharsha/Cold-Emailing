@@ -185,7 +185,7 @@ function dueFollowups() {
 
 /* ------------------------------------------------------------------ routes */
 
-/* Accounts: one workspace per install, protected by a session cookie. */
+/* Accounts: any number per install, one shared workspace, behind a session cookie. */
 
 app.get("/api/auth/status", (c) => {
   const user = userFromCookie(c.req.header("cookie"));
@@ -193,7 +193,6 @@ app.get("/api/auth/status", (c) => {
 });
 
 app.post("/api/auth/register", async (c) => {
-  if (userCount() > 0) return c.json({ error: "This workspace already has an account. Sign in instead." }, 409);
   const body = (await c.req.json()) as { name?: string; email?: string; password?: string };
   const name = (body.name ?? "").trim();
   const email = (body.email ?? "").trim().toLowerCase();
@@ -201,7 +200,10 @@ app.post("/api/auth/register", async (c) => {
   if (!name) return c.json({ error: "Name is required" }, 400);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return c.json({ error: "A valid email is required" }, 400);
   if (password.length < 8) return c.json({ error: "Use at least 8 characters for the password" }, 400);
+  const taken = db.query("SELECT id FROM users WHERE email = ?").get(email) as { id: string } | null;
+  if (taken) return c.json({ error: "That email already has an account. Sign in instead." }, 409);
 
+  const total = userCount();
   const { hash, salt } = hashPassword(password);
   const id = randomUUID();
   db.query("INSERT INTO users (id, name, email, pass_hash, salt, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(
@@ -213,14 +215,16 @@ app.post("/api/auth/register", async (c) => {
     new Date().toISOString(),
   );
 
+  /* Only the first account on an install takes over the seeded sample profile;
+     accounts created later must not rename the profile everyone shares. */
   const profile = getProfile();
-  if (profile && (!profile.name || profile.name === "Poorna")) {
+  if (total === 0 && profile && (!profile.name || profile.name === "Poorna")) {
     saveProfile({ ...profile, name, email });
   }
 
   const { token, expires } = createSession(id);
   c.header("Set-Cookie", sessionCookie(token, expires));
-  logEvent("account", `${name} created the workspace`);
+  logEvent("account", `${name} created an account`);
   return c.json({ user: { id, name, email, created_at: new Date().toISOString() } });
 });
 

@@ -1,6 +1,6 @@
 /**
- * Sign in / create the first account. The workspace belongs to the first user
- * created; the form switches to sign-in once an account exists.
+ * Sign in, or create an account. Every account on one install shares the same
+ * workspace, and the sample credentials always sign in.
  */
 import { useState } from "react";
 import { Loader2, ArrowRight, CornerDownLeft } from "lucide-react";
@@ -62,7 +62,7 @@ export default function AuthPage({ hasUsers, onAuthed }: { hasUsers: boolean; on
         </div>
 
         <p className="text-[11.5px] leading-relaxed text-faint">
-          One account per install. Your profile, drafts and sends live in a single SQLite file on this machine.
+          Every account shares one workspace. Your profile, drafts and sends live in the app's own database on this machine.
         </p>
       </div>
 
@@ -76,7 +76,7 @@ export default function AuthPage({ hasUsers, onAuthed }: { hasUsers: boolean; on
           <h2 className="text-[27px] leading-tight">{isRegister ? "Create your account" : "Welcome back"}</h2>
           <p className="mt-1 text-[13px] text-muted">
             {isRegister
-              ? "This install is empty. The first account owns the workspace."
+              ? "Any address works. Every account on this install shares one workspace."
               : "Sign in to your outreach workspace."}
           </p>
 
@@ -140,7 +140,7 @@ export default function AuthPage({ hasUsers, onAuthed }: { hasUsers: boolean; on
                 setError("");
               }}
             >
-              {isRegister ? "I already have an account" : "Create the first account"}
+              {isRegister ? "I already have an account" : hasUsers ? "Create a new account" : "Create the first account"}
             </button>
             <button
               type="button"

@@ -37,7 +37,8 @@ val() { # val <file> <dotted.path> — prints the value, unquoted for strings
 
 echo "Hosted worker: $BASE"
 
-# The first account owns the workspace; later runs reuse it.
+# Any account works and they share the workspace; later runs reuse the one this
+# script created.
 EMAIL="${SMOKE_EMAIL:-smoke@example.com}"
 PASS="${SMOKE_PASS:-password1234}"
 if [ -f "$W/creds" ]; then read -r EMAIL PASS < "$W/creds"; fi
@@ -49,7 +50,7 @@ if [ "$CODE" = "409" ]; then
     -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\"}" "$BASE/api/auth/login")
   check "sign in" 200 "$CODE"
   if [ "$CODE" != "200" ]; then
-    echo "  ! this workspace already has a different first account."
+    echo "  ! $EMAIL exists on this workspace with a different password."
     echo "    Local: stop wrangler, rm -rf .wrangler/state, start it again (fresh D1)."
     echo "    Hosted: use a freshly deployed environment."
     exit 1
@@ -58,6 +59,18 @@ else
   printf '%s %s\n' "$EMAIL" "$PASS" > "$W/creds"
   check "register" 200 "$CODE"
 fi
+
+# A second account can be created beside the first, and it sees the same workspace.
+SECOND="second-$EMAIL"
+CODE=$(curl -s -o "$W/reg2.json" -w "%{http_code}" -c "$W/jar-second.txt" -H 'content-type: application/json' \
+  -d "{\"name\":\"Second Account\",\"email\":\"$SECOND\",\"password\":\"$PASS\"}" "$BASE/api/auth/register")
+if [ "$CODE" = "409" ]; then
+  CODE=$(curl -s -o "$W/reg2.json" -w "%{http_code}" -c "$W/jar-second.txt" -H 'content-type: application/json' \
+    -d "{\"email\":\"$SECOND\",\"password\":\"$PASS\"}" "$BASE/api/auth/login")
+fi
+check "second account beside the first" 200 "$CODE"
+CODE=$(curl -s -o /dev/null -w "%{http_code}" -b "$W/jar-second.txt" "$BASE/api/people")
+check "the new account sees the same workspace" 200 "$CODE"
 
 CODE=$(curl -s -o "$W/boot.json" -w "%{http_code}" -b "$JAR" "$BASE/api/bootstrap")
 check "bootstrap" 200 "$CODE"

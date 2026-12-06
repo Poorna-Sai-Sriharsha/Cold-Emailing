@@ -291,7 +291,7 @@ Matching is deliberately **not** a table. Score and reasons are computed from `p
 
 **React, Vite and Tailwind** because the review screen is the product and it needed to be fast to iterate on. No component library: a handful of primitives kept the bundle at sixty-eight kilobytes gzipped and gave full control of the visual language.
 
-**Cloudflare Workers and D1** for the hosted build, because they were free, needed no card, and let me keep the same Hono routes. Three things genuinely differ and only three: the store is D1 instead of a file; sending is captured to an outbox table and downloadable as a `.eml` instead of going over SMTP, because Workers cannot open a socket; and MX lookups go over HTTPS DNS instead of the system resolver. Everything else — scoring, composition, tracking, unsubscribe, the CSV export — is the same code path, which is why the same thirty-two-check suite runs green against both.
+**Cloudflare Workers and D1** for the hosted build, because they were free, needed no card, and let me keep the same Hono routes. Three things genuinely differ and only three: the store is D1 instead of a file; sending is captured to an outbox table and downloadable as a `.eml` instead of going over SMTP, because Workers cannot open a socket; and MX lookups go over HTTPS DNS instead of the system resolver. Everything else — scoring, composition, tracking, unsubscribe, the CSV export — is the same code path, which is why the same thirty-four-check suite runs green against both.
 
 ### The interface, and the states that are usually skipped
 
@@ -307,9 +307,9 @@ The founder view is a centred card, not a side panel, because a side panel at 84
 
 Every screen described here is in the README as a screenshot from one uninterrupted pass on 6 December 2026 — background, ranked list, founder card, draft, guardrail redirect, tracker and settings — taken on the local build after a real delivery through Gmail SMTP ([the run, screen by screen](https://github.com/Poorna-Sai-Sriharsha/Cold-Emailing#2a-one-real-run-screen-by-screen)). The images are captures of that session rather than mock-ups, and they are the same messages whose contact rows are quoted above.
 
-### One account, and what a send actually does
+### Accounts, and what a send actually does
 
-The product is a tool for one job-seeker, not a multi-tenant SaaS, so a workspace belongs to its first user and there is no second sign-up. On the hosted link that means a reviewer cannot register; they sign in with the sample account shown on the screen (`poorna@example.com` / `password123`), which the app provisions on first use. A second registration is refused with `409 This workspace already has an account. Sign in instead.` — I chose that over a fake "team" model I would have had to build and could not have justified in the time.
+The product is a tool for one job-seeker, not a multi-tenant SaaS, so an install has one workspace and any number of accounts that share it. A reviewer signs in with the sample account printed on the screen (`poorna@example.com` / `password123`), which the app provisions on first use, or creates their own account with any address; both land in the same founders, drafts and tracker. A duplicate address is refused with `409 That email already has an account. Sign in instead.` rather than a constraint error. I did not partition the data per account: that would be a team model I would have had to build and could not have justified in the time, and it would hide the run the screenshots show.
 
 The more important consequence is what the send button means in each runtime, because the brief is explicit that no founder may be emailed:
 
@@ -322,7 +322,7 @@ Credentials are stored per install in `data/app.db`, which is gitignored and nev
 
 ### Secrets, accounts and safety
 
-The account gates the workspace: passwords are hashed with PBKDF2 and a per-user salt, the session is an HttpOnly cookie marked Secure only when served over HTTPS, and every API route refuses an unauthenticated request. The first account created owns the install.
+The account gates the workspace: passwords are hashed with PBKDF2 and a per-user salt, the session is an HttpOnly cookie marked Secure only when served over HTTPS, and every API route refuses an unauthenticated request. Accounts share the workspace: signing up adds a way in, not a separate set of data.
 
 SMTP credentials live in the local database only, never in the repository, never in a client bundle, and the API returns a sentinel instead of the password. `.gitignore` excludes the database, the environment file and build output, and the project ships with an `.env.example` instead of an `.env`.
 
@@ -369,7 +369,7 @@ That last number is worth stating plainly. For this product class the model is t
 - **Sixteen company sites refuse automated fetches.** They returned 403, 406, 429, 404 or nothing at all, so those rows keep the hand-curated facts and an explicit no-source note. I could have routed around the block with a browser; I did not, because a dataset that quietly switches technique per row is harder to trust than one that records the failure.
 - **Only 48 founders have a quoted biography.** The other 244 work at companies that do not publish a readable team page. The card omits the row rather than filling it.
 - **Open tracking is a pixel.** Apple Mail blocks most of them, so opens undercount. Clicks and replies are the numbers that mean something.
-- **One account per install.** No team model, no per-user partitioning of leads or sends.
+- **Accounts share one workspace.** Sign-up is open and the sample account always signs in, but there is no team model and no per-user partitioning of leads or sends.
 - **Hosted CV parsing works for PDF, DOCX is unverified.** `unpdf` runs inside the worker: a one-page PDF returned 331 characters and six skills on the deployed preview. DOCX goes through mammoth there and I did not have a real `.docx` to test with, so the UI's "paste the text instead" path is the fallback I can vouch for. Line structure matters too — a PDF with no line breaks parses into one long paragraph, which is exactly what that test produced.
 - **The interface was checked in one browser.** Chromium at 1200×780 and 390×780, by scripted DOM measurements rather than by eye across Safari, Firefox and real phones. The layout is a single Tailwind breakpoint set and it holds at those two widths, but I have not watched it on an iPhone.
 - **The model path is unverified on this machine.** No Ollama was running during the final checks, so the deterministic opener is what I actually watched produce emails. The model path is validated and falls back correctly by design, but I have not seen a model-written sentence ship in the final build.

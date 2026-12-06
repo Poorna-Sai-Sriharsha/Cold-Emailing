@@ -19,12 +19,14 @@ The live app is a Cloudflare Worker with a D1 database. Nothing is seeded with f
 
 This is the part that surprises people, so it is stated here rather than buried.
 
-**The hosted link has one account, not a sign-up form.** A workspace belongs to its first user, so a second registration is refused and you sign in with the sample credentials printed on the sign-in screen:
+**The hosted link gives you two ways in: the sample account, or an account of your own.** The screen offers both — create an account with any address, or press *sample credentials* and sign in as:
 
 ```
 email:    poorna@example.com
 password: password123
 ```
+
+**Every account on one install shares the same workspace** — one profile, one set of drafts, one tracker. Signing up does not partition the data, because a per-user split would be a team model this tool does not need. The sample account and any account you create see the same founders, drafts and sends.
 
 **On the hosted build, a send is captured, not delivered.** Cloudflare Workers have no SMTP socket, so the app composes the message in full, records it with `transport: "captured"` and serves that exact MIME message back as a downloadable `.eml` from Outreach. The guardrail is on either way, so the recipient is rewritten to the test inbox and the founder is only ever recorded as *intended*. Press Send, then open Outreach to see the contact, its timeline and the `.eml`.
 
@@ -41,9 +43,9 @@ Credentials are stored in `data/app.db` (gitignored) and are **per install, not 
 
 | Proof, 6 December 2026 | What was run | Result |
 | --- | --- | --- |
-| A second account is refused | `POST /api/auth/register` with `reviewer-check@example.com`, on production and preview | `409 {"error":"This workspace already has an account. Sign in instead."}` |
+| A second account can be created | `POST /api/auth/register` with `reviewer-check@example.com` on production and preview, beside the sample account | `200`, and the sample account still signs in `200` |
 | The sample account signs in | `POST /api/auth/login` with `poorna@example.com` | `200` on both environments; the app provisions that sample account on first sign-in |
-| A hosted send is captured | `scripts/smoke-hosted.sh` against production (32/32) | contact `transport: "captured"`, `.eml` download `200` and starts with `To: ` |
+| A hosted send is captured | `scripts/smoke-hosted.sh` against production (34/34) | contact `transport: "captured"`, `.eml` download `200` and starts with `To: ` |
 | A local send is delivered | Settings → Gmail SMTP → Send, guardrail on, twice | `ok: true, transport: "smtp"`; contact `to: phtkgmz@gmail.com`, `intended: n••••@myjar.app` (masked), `status: sent`, `error: null` |
 
 ---
@@ -75,7 +77,7 @@ Each arrow is a real transition in the product, not a menu item: the profile is 
 
 | Screen | What it does |
 | --- | --- |
-| **Account** | Sign in — the first account created owns the install. PBKDF2 password hashing, HttpOnly session cookie, every `/api` route closed without it. |
+| **Account** | Sign in or create an account — every account on an install shares one workspace. PBKDF2 password hashing, HttpOnly session cookie, every `/api` route closed without it. |
 | **Your profile** | Upload a CV (PDF, DOCX or TXT) or type. Facts are extracted by the app itself into education, roles, skills, interests, target sectors, cities and stage. No model, no API key, nothing sent to a third party. |
 | **Find people** | All 292 founders ranked by a score built only from facts you share, with the reason and its point value shown. Filter by sector, city, stage, hiring and score. Import your own leads from a CSV. |
 | **Profile view** | The founder, the company, what they build, what stands out, every match reason with its evidence, the founder's background (see below), eight email candidates with live checks, and their contact history. |
@@ -338,7 +340,7 @@ bun install
 bun run dev        # API on :3001, app on :5173
 ```
 
-Open **http://127.0.0.1:5173** and create your account — the first account owns the workspace. Nothing else is needed: no API keys, no external services. The dataset, a sample profile and the SQLite database are created on first boot.
+Open **http://127.0.0.1:5173** and create an account — every account on the install shares one workspace. Nothing else is needed: no API keys, no external services. The dataset, a sample profile and the SQLite database are created on first boot.
 
 Production-style single process:
 
@@ -382,8 +384,8 @@ Everything below was run on 5 and 6 December 2026. Nothing here is an estimate.
 | Frontend build | `bun run build` | 1586 modules, 258 kB JS (74 kB gzip), 0 errors |
 | Worker bundle | `bun run build:worker` | ESM bundle, 0 errors |
 | Hosted API, local runtime (workerd) | `bash scripts/smoke-hosted.sh` | schema + seed + auth + people |
-| Hosted API, deployed preview | `BASE=https://…-preview.freebuff.site bash scripts/smoke-hosted.sh` | **32/32 checks** |
-| Local Bun API | `BASE=http://127.0.0.1:3001 SMOKE_EMAIL=… SMOKE_PASS=… bash scripts/smoke-hosted.sh` | **30/30 checks**, including the guardrail rewrite (6 Dec) |
+| Hosted API, deployed preview | `BASE=https://…-preview.freebuff.site bash scripts/smoke-hosted.sh` | **34/34 checks** |
+| Local Bun API | `BASE=http://127.0.0.1:3001 SMOKE_EMAIL=… SMOKE_PASS=… bash scripts/smoke-hosted.sh` | **32/32 checks**, including the guardrail rewrite (6 Dec) |
 | Founder card, desktop | scripted browser check at 1200×780 | card 840×718 at top 31px, inside the viewport, body scroll locked, closes on Escape |
 | Founder card, mobile | scripted browser check at 390×780 | card 366×718, inside the viewport, scrolls inside itself |
 | Loading states | scripted browser check, 250 ms after navigation | "Loading your drafts…" and "Loading every send and its events…" visible before the data lands |
@@ -392,7 +394,7 @@ Everything below was run on 5 and 6 December 2026. Nothing here is an estimate.
 | **Delivered to a real inbox (Gmail SMTP, twice)** | local build, `smtp.gmail.com:587` with an app password, guardrail on, two drafts sent from the UI | both accepted, no error: contact `to phtkgmz@gmail.com`, `intended nishchay@myjar.app` at 18:42:01Z and `intended misbah@myjar.app` at 18:59:12Z, `status: sent`, `transport: "smtp"`, `error: null` |
 | The guardrail, as the user sees it | the same run, screens 5 and 6 | "Guardrail redirected this to phtkgmz@gmail.com instead of misbah@myjar.app." — and the founder's address appears only in the `intended` column of the tracker |
 | Hosted CV extraction | `POST /api/profile/parse` with a one-page PDF on the preview | 331 characters read, six skills extracted |
-| **Clean clone, README setup** | `git clone` → `bun install --frozen-lockfile` → typecheck, build, worker build → `bun run start` on port 3009 with an empty `DB_PATH` → smoke | 54 tracked files, every step clean, app served `200`, **30/30** on a brand-new database |
+| **Clean clone, README setup** | `git clone` → `bun install --frozen-lockfile` → typecheck, build, worker build → `bun run start` on port 3009 with an empty `DB_PATH` → smoke | 54 tracked files, every step clean, app served `200`, **32/32** on a brand-new database |
 | Production deployment | `curl` on the published URL | HTML 200, CSS 200, JS 200, SPA route 200, `/api/bootstrap` 401 without a session |
 | Live founder-email sample | 14 founders, first founder of 14 startups | 14/14 domains accept mail (1–8 MX hosts), 112 candidates |
 | Dataset provenance | `bun run scripts/enrich.ts`, `scripts/enrich-founders.ts` | 132/148 rows with a readable source page (16 documented failures), 26 team pages read, 48 founder quotes |
@@ -414,7 +416,7 @@ What it does **not** cover: a model-written sentence (no Ollama on this machine 
 - Prior companies and education are only present for founders whose company publishes them (48 of 292). The rest show only what is verifiable.
 - Open tracking is a pixel. Apple Mail blocks most of them; replies are the number that matters.
 - Sending stops at a soft daily cap and a delay between messages. There is no timezone-aware window and no background worker.
-- One account per install. It gates the workspace; there is no team model or per-user data partitioning.
+- Accounts share one workspace. Sign-up is open and the sample account always signs in, but there is no team model and no per-user partitioning of leads or sends.
 - One follow-up per campaign, not a drip sequence. Due sends are listed for you to send, not sent on a timer.
 - The hosted build cannot open a mail socket, so it captures sends instead of delivering them. The local build is the one that sends for real.
 
