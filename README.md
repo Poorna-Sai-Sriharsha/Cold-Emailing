@@ -8,6 +8,7 @@ It is the Proofr internship assignment, built with [Mapped](https://mpped.com) a
 
 - **Live app:** https://founding-cold-outreach-for-indian-startups-4md98m.freebuff.site
 - **Source:** https://github.com/Poorna-Sai-Sriharsha/Cold-Emailing
+- **Demo video:** [`demo/founding-walkthrough.webm`](demo/founding-walkthrough.webm) — shot list and narration in [`demo/SCRIPT.md`](demo/SCRIPT.md)
 - **Written submission:** [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md)
 - **Database + founder-email note:** [`DATA.md`](DATA.md)
 

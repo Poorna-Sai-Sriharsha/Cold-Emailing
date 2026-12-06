@@ -1,7 +1,7 @@
 {
   "meta": {
     "name": "Indian startups, curated seed set",
-    "version": "2026.12",
+    "version": "2026.12.2",
     "count_note": "Hand-curated from public company pages, funding announcements and founder interviews. Founder names, roles and cities are as of late 2025 / 2026. Emails are NOT included: the app derives candidates from name + domain and verifies them at runtime.",
     "sourcing": [
       "Company websites and /about pages (domain, product description, city)",
