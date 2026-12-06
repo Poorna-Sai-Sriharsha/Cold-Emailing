@@ -262,6 +262,25 @@ State
 | Sending | Guardrail, transport, tracking pixel, click and unsubscribe links |
 | Extraction | CV text to structured profile facts |
 
+### The tables
+
+Ten tables, created on boot, with additive migrations so an existing database keeps working.
+
+| Table | Holds | The brief's name for it |
+| --- | --- | --- |
+| `users`, `sessions` | the account (PBKDF2 hash + salt) and its HttpOnly session | users |
+| `profile` | the user's facts: education, past companies, skills, interests, target sectors, cities, stage | user_facts |
+| `startups` | the 148 curated rows, with source URL, HTTP status, title and fetch date | startups |
+| `people` | the 292 founders: name, role, the quoted sentence and its URL | people |
+| `drafts` | one email per founder: subject, body, the facts it was built on, status | emails |
+| `contacts` | one row per send: `actual_to`, `intended_to`, transport, status, error | the match *and* the send |
+| `events` | opens, clicks, replies, bounces, unsubscribes, each with a timestamp | tracking |
+| `campaigns` | the template, the follow-up template and the follow-up delay | grouping |
+| `settings` | sender identity, guardrail, test inbox, SMTP, model endpoint | settings |
+| `suppression` | unsubscribed addresses, checked before every send | compliance |
+
+Matching is deliberately **not** a table. Score and reasons are computed from `profile × startups` on read, so there is no stored rank to go stale when a profile is edited — the same reason the founder card, the listed reasons and the email opener cannot disagree.
+
 ### Why these choices
 
 **Bun** because it is one runtime for the server, the SQLite driver and the scripts, starts in milliseconds, and ships a bundler. That kept the dependency count small, and small mattered because the whole point was running with no accounts.
