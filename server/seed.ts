@@ -14,7 +14,8 @@ type SeedStartup = {
   tags: string[];
   about: string;
   hook: string;
-  people: { name: string; role: string }[];
+  source?: { url: string; status: number; title: string; fetchedAt: string };
+  people: { name: string; role: string; mention?: string; mentionUrl?: string }[];
 };
 
 const slug = (s: string) =>
@@ -32,19 +33,23 @@ export function seedDatabase() {
   };
 
   const upsertStartup = db.query(`
-    INSERT INTO startups (id, name, domain, city, sector, stage, founded, size, hiring, tags, about, hook)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO startups (id, name, domain, city, sector, stage, founded, size, hiring, tags, about, hook,
+                           source_url, source_title, source_status, source_fetched_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name, domain = excluded.domain, city = excluded.city, sector = excluded.sector,
       stage = excluded.stage, founded = excluded.founded, size = excluded.size, hiring = excluded.hiring,
-      tags = excluded.tags, about = excluded.about, hook = excluded.hook
+      tags = excluded.tags, about = excluded.about, hook = excluded.hook,
+      source_url = excluded.source_url, source_title = excluded.source_title,
+      source_status = excluded.source_status, source_fetched_at = excluded.source_fetched_at
   `);
 
   // People are only inserted; user-edited email fields are never overwritten.
   const upsertPerson = db.query(`
-    INSERT INTO people (id, startup_id, name, role)
-    VALUES (?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET startup_id = excluded.startup_id, name = excluded.name, role = excluded.role
+    INSERT INTO people (id, startup_id, name, role, mention, mention_url)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET startup_id = excluded.startup_id, name = excluded.name, role = excluded.role,
+      mention = excluded.mention, mention_url = excluded.mention_url
   `);
 
   let startups = 0;
@@ -64,10 +69,14 @@ export function seedDatabase() {
         JSON.stringify(s.tags ?? []),
         s.about,
         s.hook,
+        s.source?.url ?? null,
+        s.source?.title ?? null,
+        s.source?.status ?? null,
+        s.source?.fetchedAt ?? null,
       );
       startups++;
       for (const p of s.people) {
-        upsertPerson.run(`${s.id}:${slug(p.name)}`, s.id, p.name, p.role);
+        upsertPerson.run(`${s.id}:${slug(p.name)}`, s.id, p.name, p.role, p.mention ?? null, p.mentionUrl ?? null);
         people++;
       }
     }

@@ -11,3 +11,7 @@ data/app.db-shm
 .env.local
 .DS_Store
 *.log
+.smoke/
+.wrangler/
+worker-build/
+data/enrich-report.json

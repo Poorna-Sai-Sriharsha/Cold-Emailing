@@ -9,6 +9,7 @@
     "dev:api": "bun --hot server/index.ts",
     "dev:web": "vite",
     "build": "vite build",
+    "build:worker": "esbuild worker/index.ts --bundle --format=esm --platform=browser --target=es2022 --loader:.json=json --minify --outfile=worker-build/index.js",
     "start": "bun server/index.ts",
     "typecheck": "tsc --noEmit"
   },
@@ -28,6 +29,7 @@
     "@types/react": "^18.3.17",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
+    "esbuild": "^0.25.12",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.5"

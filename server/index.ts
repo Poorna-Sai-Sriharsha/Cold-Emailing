@@ -100,6 +100,21 @@ function personCard(person: PersonRow, startup: StartupRow, profile: Profile) {
     source: person.source ?? "dataset",
     score,
     reasons,
+    // What we can actually say about this person: their current role, the
+    // company facts around it, and — when the company's own page introduces
+    // them — that sentence and the URL it came from. Nothing is composed.
+    background: {
+      mention: person.mention ?? "",
+      mentionUrl: person.mention_url ?? "",
+      source: startup.source_url
+        ? {
+            url: startup.source_url,
+            title: startup.source_title,
+            status: startup.source_status,
+            fetchedAt: startup.source_fetched_at,
+          }
+        : null,
+    },
     startup: {
       id: startup.id,
       name: startup.name,

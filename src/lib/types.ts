@@ -88,6 +88,11 @@ export type PersonCard = {
   emailStatus: string;
   score: number;
   reasons: Reason[];
+  background?: {
+    mention: string;
+    mentionUrl: string;
+    source: { url: string; title: string | null; status: number | null; fetchedAt: string | null } | null;
+  };
   startup: Startup;
   draft: { id: string; status: string } | null;
   contact: { id: string; status: string; sent_at: string } | null;

@@ -131,6 +131,14 @@ ensureColumn("contacts", "campaign_id", "TEXT");
 ensureColumn("contacts", "step", "INTEGER DEFAULT 0");
 ensureColumn("contacts", "error", "TEXT");
 ensureColumn("people", "source", "TEXT DEFAULT 'dataset'");
+/* Provenance: the company page each row was checked against, and the sentence
+   that page used to introduce a founder. Added by scripts/enrich*.ts. */
+ensureColumn("startups", "source_url", "TEXT");
+ensureColumn("startups", "source_title", "TEXT");
+ensureColumn("startups", "source_status", "INTEGER");
+ensureColumn("startups", "source_fetched_at", "TEXT");
+ensureColumn("people", "mention", "TEXT");
+ensureColumn("people", "mention_url", "TEXT");
 
 /* ------------------------------------------------------------------ types */
 

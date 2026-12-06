@@ -1,37 +1,132 @@
-# The database and the founder-email approach
+# The database, and how founder emails are found
 
-## How many, and where from
+This is the supporting note for the assignment: what is in the database, where each field came from, what I could verify, what I could not, and what founder emails would cost to find at scale.
 
-**148 startups, 292 founders.** Every record is in `data/startups.json` and is loadable by the app; nothing is generated on the fly.
+*Live app: https://founding-cold-outreach-for-indian-startups-4md98m.freebuff.site*
+*Dataset: [`data/startups.json`](data/startups.json)*
+
+---
+
+## 1. What is in it
+
+**148 Indian startups, 292 founders.** Every record is in `data/startups.json` and is loaded by the app at boot; nothing is generated on the fly and nothing is fetched while you use it.
+
+Each company row carries:
+
+| Field | Meaning |
+| --- | --- |
+| `name`, `domain`, `city`, `sector` | Identity and location |
+| `stage`, `founded`, `size` | Funding stage, founding year, headcount band |
+| `hiring` | Whether the careers page had open roles when the row was curated |
+| `tags` | Technologies, used for stack matching only |
+| `about` | What the company builds, in one or two sentences |
+| `hook` | The one thing that would make an engineer want to work there |
+| `people` | Founders with their current role, and a quoted sentence where one exists |
+| `source` | The URL, HTTP status, page title and fetch timestamp of the page checked |
+| `teamPage` | The team or about page read for founder details, with its status and date |
+
+Emails are deliberately **not** stored. See section 3.
+
+---
+
+## 2. Where it came from
 
 Sourced by hand, from public material, in this order:
 
-1. **Company websites** — `/about`, `/careers`, the footer. This gives the legal name, the domain, the city, the product in their own words, and often the founders.
-2. **Public funding coverage** — funding announcements, Inc42/YourStory/ETtech stories, and the company's own blog. This gives stage, founding year and headcount band.
-3. **Founder interviews and public LinkedIn profiles** — names, current titles, and enough about the company's technical bet to write one true "what stands out" line.
-4. **Open-source and developer-facing artefacts** — repos, engineering blogs, conference talks — to fill the tech tags honestly (Juspay: Haskell, Rust; SigNoz: Go, ClickHouse).
+1. **The company's own website** — home page, `/about`, `/team`, `/careers`, footer. This gives the domain, city, the product in their own words, and usually the founders and their titles.
+2. **Public funding coverage** — funding announcements, Inc42, YourStory, ETtech, and the company's own blog. This gives stage, founding year and headcount band.
+3. **Founder interviews and public profiles** — names, current titles, and enough about the company's technical bet to write one true "what stands out" line.
+4. **Developer-facing artefacts** — public repositories, engineering blogs, conference talks — to fill the technology tags honestly. Juspay really does use Haskell; SigNoz really does run on Go and ClickHouse.
 
-No scraping. No logged-in sessions. No purchased lists. The dataset is small on purpose: a hundred records I can defend is worth more than ten thousand I cannot.
+No scraping behind a login, no purchased lists, no data broker. The dataset is small on purpose: a hundred and fifty records I can defend are worth more than ten thousand I cannot.
 
-### How I chose the startups
+### How the startups were chosen
 
-The pool is defined by the user, not by "biggest Indian startups":
+The pool is defined by the person the tool is for, not by "the biggest Indian startups":
 
-- **Indian HQ and Indian engineering.** A Bengaluru or Pune team that ships product, not a sales office.
-- **A role a strong 22-year-old could actually get.** A 40-person Series A team hires juniors; a 12,000-person listed company mostly does not. `hiring` is a coarse flag (careers page had open roles when I curated the row) and 147 of 148 carry it, so it is deliberately only a 3-point tiebreaker in scoring — it can never make an unrelated founder look relevant.
-- **Spread across the sectors a CS student actually picks from** — fintech, SaaS, devtools, AI/ML, health, space, EV, D2C, gaming, agritech — so filtering by interest produces a real list, not a reshuffle of ten companies.
-- **Spread across stages** — seed to bootstrapped to listed — because "early-stage" and "profitable" are different bets and the ranker should let the user choose.
-- **Cities beyond Bengaluru.** 60% Bengaluru, but Chennai, Pune, Hyderabad, Delhi NCR, Mumbai, Patna, Ahmedabad and Indore are present, because plenty of good teams are not in the one city everyone moves to.
+- **Indian headquarters and Indian engineering.** A team that ships product from Bengaluru or Pune, not a sales office.
+- **A role a strong 22-year-old could plausibly get.** A forty-person Series A team hires juniors; a twelve-thousand-person listed company mostly does not. `hiring` is coarse — it only records that the careers page had open roles when the row was curated — and 147 of 148 rows carry it, which is exactly why it is a three-point tiebreaker in scoring and can never make an unrelated founder look relevant.
+- **Sector spread across what a CS student actually picks from** — fintech, SaaS, developer tools, AI and ML, health, space, EV, D2C, gaming, agritech, climate, web3 — so filtering by interest returns a real list rather than a reshuffle of the same ten companies.
+- **Stage spread from seed to bootstrapped to listed**, because "early-stage" and "profitable" are different bets and the user should be able to choose.
+- **Cities beyond Bengaluru.** About sixty per cent is Bengaluru, but Chennai, Pune, Hyderabad, Delhi NCR, Mumbai, Patna, Ahmedabad and Indore are all present.
 
-Each record carries `about` (what they build), `hook` (the one thing that would make an engineer want to work there), `tags` (technologies, used for stack matching), `sector`, `city`, `stage`, `size`, `founded`, `hiring`, and the founders with their current titles.
+The weakest column is `hiring`, and the score treats it that way.
 
-What the dataset does **not** have is a verified `hiring` field per company — see the note above. It is the weakest column here, and the scoring treats it that way.
+---
 
-**Known weakness:** roles drift. Someone listed as CTO may have moved on. The dataset is stamped `verified: curated`, not `live`, and the app repeats that in the UI. Before a real send I would re-check the founder's LinkedIn and the company's team page — thirty seconds per name.
+## 3. What was actually verified
 
-## How I would find founder emails
+A curated dataset has a credibility problem: every row looks equally certain, and it is not. So every row was treated as a claim and checked by a script. Two scripts do this, and both re-write the JSON in place so the evidence travels with the data.
 
-Four layers, cheapest first. The app implements the first three.
+### Company pages — `scripts/enrich.ts`
+
+Fetches each domain's home page and records the URL that answered, the page title, the HTTP status and the timestamp.
+
+| Result | Rows |
+| --- | --- |
+| HTTP 200 with a readable page | **132** |
+| HTTP 202 with a bot-challenge page (no usable content) | 1 |
+| HTTP 403 — bot protection | 9 |
+| HTTP 429 — rate limited | 1 |
+| HTTP 404 — page missing | 1 |
+| HTTP 406 — refused by content negotiation | 1 |
+| No response (DNS or connection failure) | 3 |
+| **Total** | **148** |
+
+So **132 of 148 rows carry a live, readable source page with a status and a date.** The other sixteen are not silently dropped: the row keeps its URL and the failed status, the app says "no source fetched", and the list is below.
+
+### Founders — `scripts/enrich-founders.ts`
+
+Looks for the company's team or about page, reads it, and when the page introduces a founder in a sentence, stores that sentence **verbatim** with the page it came from.
+
+| Result | Count |
+| --- | --- |
+| Company pages with a readable team/about page | **26** |
+| Founders with a sentence quoted from their own company's page | **48 of 292** |
+
+The remaining 244 founders do not have a quoted biography, because their company does not publish one that can be read. Their profile omits the row. I did not write a plausible "previously at Google, IIT Bombay" for them: a fabricated line is the most damaging thing a tool like this can put in front of a stranger, and it is what makes cold-email tools untrustworthy.
+
+Every profile card ends with a footer that names the page checked and the date, or says plainly that nothing answered.
+
+### The sixteen rows without a readable company page
+
+| Company | Domain | Status | Why |
+| --- | --- | --- | --- |
+| PolicyBazaar | policybazaar.com | 403 | Bot protection |
+| DevRev | devrev.ai | 429 | Rate limited |
+| Whatfix | whatfix.com | 403 | Bot protection |
+| MoEngage | moengage.com | 403 | Bot protection |
+| Keka | keka.com | 403 | Bot protection |
+| Meesho | meesho.com | 403 | Bot protection |
+| BigBasket | bigbasket.com | 403 | Bot protection |
+| Nykaa | nykaa.com | 403 | Bot protection |
+| OfBusiness | ofbusiness.com | 406 | Refused content negotiation |
+| ElasticRun | elasticrun.in | 404 | Page missing |
+| BluSmart | blusmart.in | 403 | Bot protection |
+| Yulu | yulu.bike | no response | DNS or connection failure |
+| Dream11 | dream11.com | 403 | Bot protection |
+| Eternal (Zomato) | zomato.com | no response | DNS or connection failure |
+| Bira 91 | bira91.com | no response | DNS or connection failure |
+| Zepto | zepto.com | 202 | Bot-challenge page |
+
+These rows keep the facts curated by hand and carry an explicit note. I could have routed around several of them with a headless browser; I chose not to, because a dataset that quietly changes technique per row is harder to trust than one that records the failure.
+
+### Reproducing it
+
+```bash
+bun run scripts/enrich.ts            # re-check company pages, write source + status
+bun run scripts/enrich-founders.ts   # read team pages, attach quoted sentences
+```
+
+Both are idempotent and both are silent about credentials because there are none. The report from the last run is written to `data/enrich-report.json`.
+
+**Known weakness, stated in the product:** roles drift. Someone listed as CTO may have moved on since the row was checked. The UI stamps every source with its date, and before a real send I would re-check the founder's current title on the team page — thirty seconds per name, and worth it.
+
+---
+
+## 4. How founder emails are found
+
+Four layers, cheapest first. The app implements the first three live.
 
 **1. Pattern generation (free).** From `name + company domain`, generate the conventions Indian companies actually use:
 
@@ -41,26 +136,28 @@ first.last@       harshil.mathur@razorpay.com
 flast@            hmathur@razorpay.com
 firstlast@        harshilmathur@razorpay.com
 f.last@           h.mathur@razorpay.com
+first_last@       harshil_mathur@razorpay.com
+first-last@       harshil-mathur@razorpay.com
 last@             mathur@razorpay.com
 ```
 
-Ranked by observed frequency. Free, instant, and wrong maybe half the time on its own.
+Eight candidates per founder, ranked by observed frequency. Free, instant, and wrong maybe half the time on its own — which is why every candidate is labelled "pattern guess, not verified" until a check runs.
 
-**2. Domain check (free).** `MX` lookup on the domain. If there are no MX records the domain cannot receive mail at all and every candidate is dead — this alone kills a surprising share of guesses. Implemented; returns the actual MX hosts.
+**2. Domain check (free).** An MX lookup on the domain. No MX records means the domain cannot receive mail at all and every candidate is dead. This alone kills a surprising share of guesses. The app returns the actual mail hosts, not just a boolean. The hosted build uses DNS-over-HTTPS because Workers have no DNS module; the local build uses the system resolver. Same records.
 
-**3. SMTP mailbox probe (free, needs a server).** Connect to the MX on port 25, `EHLO`, `MAIL FROM`, `RCPT TO:<candidate>`. A `250` means the mailbox exists, `550` means it does not. Two caveats, both surfaced in the UI rather than hidden:
+**3. SMTP mailbox probe (free, needs a server).** Connect to the mail host on port 25, `EHLO`, `MAIL FROM`, `RCPT TO:<candidate>`. A 250 means the mailbox exists; a 550 means it does not. Two caveats are shown in the UI rather than hidden:
 
-- Residential ISPs and most clouds block outbound port 25. The app reports "port 25 blocked, run from a server or use a verifier" instead of pretending.
-- Catch-all domains accept every address, which makes a `250` meaningless. The correct test is to probe a random address first; if that is accepted too, the domain is catch-all and the candidate is `risky`, not `verified`.
+- Residential connections and most clouds block outbound port 25. The probe reports "port 25 blocked, run this from a server or use a verifier" instead of guessing.
+- Catch-all domains accept every address, which makes a 250 meaningless. The correct test is to probe a random address first; if that is accepted too, the domain is catch-all and the candidate is `risky`, not `verified`.
 
-**4. Paid verification (the backstop).** For anything that survives, a bulk verifier gives a bounce-grade verdict. Then the *only* thing that truly proves an address is a send that does not bounce — so the first message to a new domain should be low volume and monitored.
+**4. Paid verification (the backstop).** For anything that survives, a bulk verifier gives a bounce-grade verdict at about $0.0004 an address. The only definitive proof of an address is a send that does not bounce, so the first message to a new domain should be low volume and monitored.
 
 ### The sample I actually ran (14 founders, live)
 
-`server/emailfind.ts` builds eight candidates per founder from the name plus the company domain (`first@`, `first.last@`, `f.last@`, `first_last@`, dash and joined variants), then verifies. I ran it on 5 December 2026 against the first founder of the first 14 startups in the dataset. No personal email addresses are reproduced here — only the domain and the verdict:
+On 5 December 2026 I ran the checker against the first founder of the first fourteen startups in the dataset. Eight candidates each, so 112 generated addresses, checked against fourteen domains. No personal addresses are reproduced here — only the domain and the verdict.
 
 | Startup | Domain | MX hosts | Verdict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Zerodha | zerodha.com | 5 | mx-ok |
 | Razorpay | razorpay.com | 5 | mx-ok |
 | CRED | cred.club | 1 | mx-ok |
@@ -76,11 +173,9 @@ Ranked by observed frequency. Free, instant, and wrong maybe half the time on it
 | Navi | navi.com | 8 | mx-ok |
 | Zeta | zeta.tech | 1 | mx-ok |
 
-**Result: 14 of 14 domains accept mail (MX resolves, 1–8 hosts, 0.04–3.1 s per lookup). That is 112 candidate addresses queued from 14 founders.**
+**14 of 14 domains accept mail** (1–8 mail hosts, 0.04–3.1 s per lookup): **112 candidate addresses from 14 founders**, in about ten seconds, for ₹0.
 
-The mailbox-level half of the check did not complete here, and the tool says so rather than guessing: from a residential connection outbound port 25 is blocked, so the SMTP probe returns `warn — probe blocked or timed out` and the address stays `mx-ok` (domain is real, mailbox is not proven). Running the same code on a VPS with port 25 open is the only change needed to turn those into `verified` / `does not exist` verdicts.
-
-Cost of that run: **₹0** — public DNS, no API key, no quota. Total time: about ten seconds for fourteen founders.
+The mailbox half did not complete here, and the tool says so rather than pretending: from a home connection outbound port 25 is blocked, so the probe returns `warn — probe blocked or timed out` and each address stays `mx-ok` — domain real, mailbox unproven. Running the same code on a $5 VPS with port 25 open is the only change needed to turn those into `verified` / `does not exist` verdicts.
 
 ### What it costs per 1,000 founders
 
@@ -93,10 +188,25 @@ Cost of that run: **₹0** — public DNS, no API key, no quota. Total time: abo
 | Enrichment API (when patterns fail) | ~$0.01–0.02 | **$10–$20** | Apollo/Hunter-style lookup |
 | Manual fallback | ~2 min each | **~33 hours** | Website, press kit, GitHub commits, podcast notes |
 
-**Realistic blended cost: $1–$20 per 1,000 founders**, depending on how many need enrichment. If 70% resolve from patterns + MX + SMTP, 1,000 founders costs about $3–6 plus a few dollars of compute. The expensive failure mode is not verification, it is sending to an unverified list and burning the domain.
+**Realistic blended cost: $1–$20 per 1,000 founders**, depending on how many need enrichment. If 70% resolve from patterns + MX + SMTP, 1,000 founders costs about $3–6 plus a few dollars of compute. The expensive failure mode is not verification — it is sending to an unverified list and burning the domain.
 
-At the volumes this tool is designed for — 20 to 50 emails a day from one inbox — the infrastructure cost is a single $5 VPS and a domain. The constraint is deliverability, not compute.
+At the volume this tool is designed for — 20 to 50 emails a day from one inbox — the infrastructure is a single $5 VPS and a domain. The constraint is deliverability, not compute.
 
 ### Deliverability, briefly
 
-A verified address still lands in spam if the domain is cold. The non-negotiables: SPF, DKIM and DMARC configured; a separate domain for outreach, not your main one; volume that ramps over two to three weeks; plain text with at most one link; a real `List-Unsubscribe` header (the app adds one); and stop after two follow-ups. The tool enforces the soft cap and the delay between sends, and adds the unsubscribe header and footer to every message.
+A verified address still lands in spam if the domain is cold. The non-negotiables: SPF, DKIM and DMARC configured; a separate domain for outreach, never the main one; volume that ramps over two to three weeks; plain text with at most one link; a real `List-Unsubscribe` header, which the app adds; and stopping after two follow-ups. The tool enforces a soft daily cap, a delay between sends and the unsubscribe link, but it does not touch your DNS records and says nothing about your domain reputation — that is a deployment task.
+
+---
+
+## 5. Where the data lives, and the one difference when hosted
+
+**Locally**, the JSON is loaded into SQLite on first boot (`data/app.db`) with the provenance fields alongside the curated ones. That is the build that can send real mail.
+
+**Hosted**, the same seed runs against Cloudflare D1, so the deployed app and the local app show identical records, reasons and profile cards. The only difference is delivery: Workers have no mail socket, so a hosted send is captured to an `outbox` table and offered as a downloadable `.eml` instead of being delivered. Drafts, tracking, opens, clicks, unsubscribes and CSV export all behave the same, which is why the same 31-check API suite passes against both.
+
+Resetting a hosted workspace clears the per-user tables and re-seeds the dataset; the provenance columns are re-seeded with it, so the source URLs and founder quotes survive a reset.
+
+---
+
+*Live app: https://founding-cold-outreach-for-indian-startups-4md98m.freebuff.site*
+*Source: https://github.com/Poorna-Sai-Sriharsha/Cold-Emailing*

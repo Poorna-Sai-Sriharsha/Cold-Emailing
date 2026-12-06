@@ -381,6 +381,60 @@ function PersonDrawer({
             </div>
           </Card>
 
+          <Card className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-muted">
+                Experience &amp; background
+              </h3>
+              {person.background?.source ? (
+                <a
+                  href={person.background.source.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mono shrink-0 text-[10.5px] text-forest hover:underline"
+                >
+                  source ↗
+                </a>
+              ) : null}
+            </div>
+
+            <div className="mt-3 space-y-2 text-[12.5px] leading-relaxed">
+              <div className="flex gap-3">
+                <span className="w-20 shrink-0 text-[11px] uppercase tracking-wide text-faint">Now</span>
+                <span className="text-ink2">
+                  {person.role} at {person.startup.name}
+                </span>
+              </div>
+              <div className="flex gap-3">
+                <span className="w-20 shrink-0 text-[11px] uppercase tracking-wide text-faint">Company</span>
+                <span className="text-ink2">
+                  {person.startup.sector} · {person.startup.stage} · {person.startup.size} people ·{" "}
+                  {person.startup.city}
+                  {person.startup.founded ? ` · founded ${person.startup.founded}` : ""}
+                </span>
+              </div>
+              <div className="flex gap-3">
+                <span className="w-20 shrink-0 text-[11px] uppercase tracking-wide text-faint">Working on</span>
+                <span className="text-ink2">{person.startup.about}</span>
+              </div>
+              {person.background?.mention ? (
+                <div className="flex gap-3">
+                  <span className="w-20 shrink-0 text-[11px] uppercase tracking-wide text-faint">On their site</span>
+                  <span className="border-l-2 border-line pl-2.5 italic text-ink2">“{person.background.mention}”</span>
+                </div>
+              ) : null}
+            </div>
+
+            <p className="mt-3 border-t border-line2 pt-2 text-[11px] leading-relaxed text-faint">
+              {person.background?.source
+                ? `Checked against ${person.startup.domain} on ${new Date(person.background.source.fetchedAt ?? "").toLocaleDateString(
+                    "en-IN",
+                    { day: "numeric", month: "short", year: "numeric" },
+                  )}. Prior companies and education are only shown when the company publishes them — they are never guessed.`
+                : "No public page could be fetched for this row, so only the curated facts above are shown. Re-check the company site before sending."}
+            </p>
+          </Card>
+
           <section>
             <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.09em] text-muted">
               Why this founder, for you

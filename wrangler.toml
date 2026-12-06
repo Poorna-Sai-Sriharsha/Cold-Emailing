@@ -1,0 +1,21 @@
+# Local runtime for the hosted build (worker/index.ts).
+#
+#   bun run build && bun run build:worker
+#   npx wrangler dev --port 8788 --ip 127.0.0.1
+#
+# Wrangler creates a local SQLite-backed D1 database under .wrangler/ — the
+# deployed version uses the D1 instance provisioned for the site instead.
+
+name = "founding-hosted"
+main = "worker-build/index.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "founding-local"
+database_id = "00000000-0000-0000-0000-000000000000"
