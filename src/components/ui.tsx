@@ -1,4 +1,5 @@
 import { type ReactNode, type ButtonHTMLAttributes, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { initials } from "../lib/api";
 
@@ -195,14 +196,16 @@ export function Drawer({
   }, [open, onClose]);
 
   if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6">
+  // Portalled to <body>: the page animates and scrolls its own containers, and a
+  // transformed ancestor would otherwise trap `fixed` inside the long list.
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
       <div className="absolute inset-0 bg-ink/25 backdrop-blur-[2px]" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Founder details"
-        className="pop-in relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border border-line bg-paper shadow-2xl"
+        className="pop-in relative z-10 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-2xl border border-line bg-paper shadow-2xl"
         style={{ maxWidth: width }}
       >
         <button
@@ -212,9 +215,10 @@ export function Drawer({
         >
           <X size={15} />
         </button>
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
