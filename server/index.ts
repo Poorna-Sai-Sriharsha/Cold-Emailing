@@ -271,7 +271,7 @@ app.get("/api/bootstrap", (c) => {
   const settings = getSettings();
   const startups = db.query("SELECT COUNT(*) AS n FROM startups").get() as { n: number };
   const founders = db.query("SELECT COUNT(*) AS n FROM people").get() as { n: number };
-  const drafts = db.query("SELECT COUNT(*) AS n FROM drafts").get() as { n: number };
+  const drafts = db.query("SELECT COUNT(*) AS n FROM drafts WHERE status = 'draft'").get() as { n: number };
   const sent = db.query("SELECT COUNT(*) AS n FROM contacts").get() as { n: number };
 
   const meta = DATASET_META;
@@ -588,8 +588,10 @@ app.post("/api/drafts", async (c) => {
       skipped.push(id);
       continue;
     }
+    // One email per founder: reuse whatever draft already exists for them,
+    // sent or not, instead of stacking another copy on every click.
     const existing = db
-      .query("SELECT id FROM drafts WHERE person_id = ? AND status = 'draft'")
+      .query("SELECT id FROM drafts WHERE person_id = ? ORDER BY created_at DESC")
       .get(id) as { id: string } | null;
     if (existing) {
       created.push(existing.id);

@@ -637,7 +637,7 @@ app.get("/api/bootstrap", async (c) => {
   const settings = await getSettings(env, origin);
   const startups = await row<{ n: number }>(env, "SELECT COUNT(*) AS n FROM startups");
   const founders = await row<{ n: number }>(env, "SELECT COUNT(*) AS n FROM people");
-  const drafts = await row<{ n: number }>(env, "SELECT COUNT(*) AS n FROM drafts");
+  const drafts = await row<{ n: number }>(env, "SELECT COUNT(*) AS n FROM drafts WHERE status = 'draft'");
   const sent = await row<{ n: number }>(env, "SELECT COUNT(*) AS n FROM contacts");
   const meta = (dataset as any).meta ?? {};
 
@@ -946,7 +946,9 @@ app.post("/api/drafts", async (c) => {
       skipped.push(id);
       continue;
     }
-    const existing = await row<{ id: string }>(env, "SELECT id FROM drafts WHERE person_id = ? AND status = 'draft'", id);
+    // One email per founder: reuse whatever draft already exists for them,
+    // sent or not, instead of stacking another copy on every click.
+    const existing = await row<{ id: string }>(env, "SELECT id FROM drafts WHERE person_id = ? ORDER BY created_at DESC", id);
     if (existing) {
       created.push(existing.id);
       continue;
