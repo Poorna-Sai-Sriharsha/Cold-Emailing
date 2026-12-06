@@ -272,7 +272,7 @@ State
 
 **React, Vite and Tailwind** because the review screen is the product and it needed to be fast to iterate on. No component library: a handful of primitives kept the bundle at sixty-eight kilobytes gzipped and gave full control of the visual language.
 
-**Cloudflare Workers and D1** for the hosted build, because they were free, needed no card, and let me keep the same Hono routes. Three things genuinely differ and only three: the store is D1 instead of a file; sending is captured to an outbox table and downloadable as a `.eml` instead of going over SMTP, because Workers cannot open a socket; and MX lookups go over HTTPS DNS instead of the system resolver. Everything else — scoring, composition, tracking, unsubscribe, the CSV export — is the same code path, which is why the same thirty-one-check suite runs green against both.
+**Cloudflare Workers and D1** for the hosted build, because they were free, needed no card, and let me keep the same Hono routes. Three things genuinely differ and only three: the store is D1 instead of a file; sending is captured to an outbox table and downloadable as a `.eml` instead of going over SMTP, because Workers cannot open a socket; and MX lookups go over HTTPS DNS instead of the system resolver. Everything else — scoring, composition, tracking, unsubscribe, the CSV export — is the same code path, which is why the same thirty-two-check suite runs green against both.
 
 ### The interface, and the states that are usually skipped
 

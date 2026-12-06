@@ -8,7 +8,6 @@ It is the Proofr internship assignment, built with [Mapped](https://mpped.com) a
 
 - **Live app:** https://founding-cold-outreach-for-indian-startups-4md98m.freebuff.site
 - **Source:** https://github.com/Poorna-Sai-Sriharsha/Cold-Emailing
-- **Demo video:** [`demo/founding-walkthrough.webm`](demo/founding-walkthrough.webm) — shot list and narration in [`demo/SCRIPT.md`](demo/SCRIPT.md)
 - **Written submission:** [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md)
 - **Database + founder-email note:** [`DATA.md`](DATA.md)
 
@@ -44,7 +43,7 @@ Credentials are stored in `data/app.db` (gitignored) and are **per install, not 
 | --- | --- | --- |
 | A second account is refused | `POST /api/auth/register` with `reviewer-check@example.com`, on production and preview | `409 {"error":"This workspace already has an account. Sign in instead."}` |
 | The sample account signs in | `POST /api/auth/login` with `poorna@example.com` | `200` on both environments; the app provisions that sample account on first sign-in |
-| A hosted send is captured | `scripts/smoke-hosted.sh` against production (31/31) | contact `transport: "captured"`, `.eml` download `200` and starts with `To: ` |
+| A hosted send is captured | `scripts/smoke-hosted.sh` against production (32/32) | contact `transport: "captured"`, `.eml` download `200` and starts with `To: ` |
 | A local send is delivered | Settings → Gmail SMTP → Send, guardrail on | `ok: true, transport: "smtp"`; contact `to: phtkgmz@gmail.com`, `intended: nishchay@myjar.app`, `status: sent`, `error: null` |
 
 ---
@@ -66,7 +65,9 @@ flowchart LR
 
 Each arrow is a real transition in the product, not a menu item: the profile is what the ranker produced, the draft is written from the profile plus the founder's record, and the contact row is created by the send.
 
-![Today](docs/screenshots/today.png)
+![Today, after a real send](docs/screenshots/01-today.png)
+
+*Today, after the run below: 292 founders ranked, six sends recorded, the newest one delivered over SMTP to the test inbox.*
 
 ---
 
@@ -84,11 +85,37 @@ Each arrow is a real transition in the product, not a menu item: the profile is 
 
 ---
 
-![The ranked founder list](docs/screenshots/founders.png)
+## 2a. One real run, screen by screen
 
-![A founder's card, opened over the list](docs/screenshots/founder-card.png)
+Every image below is from a single pass on 6 December 2026 against the local build on `127.0.0.1:3001`, with the guardrail on and Gmail SMTP configured: profile → ranked founders → founder card → draft for Misbah Ashraf → send → tracker. Nothing is a mock-up and no state was edited by hand.
 
-![Review and send](docs/screenshots/review-send.png)
+**1. The background.** Facts extracted from the CV or typed, each one editable, with the completeness bar that says which facts the ranker will use.
+
+![Your background](docs/screenshots/02-profile.png)
+
+**2. The ranked list.** 292 founders, each with a score, a role, a company and the reason — here the ranker's own sentence plus the technology tags that produced the overlap. 82 founders clear the strong-match bar; the rest sit below it rather than being padded up.
+
+![Founders worth writing to](docs/screenshots/03-founders.png)
+
+**3. The founder view.** The card opens over the list with the company, what it builds, the experience block, and every reason with its point value. The footer says which page was checked and when.
+
+![A founder's card](docs/screenshots/04-founder-card.png)
+
+**4. Review and send.** One generated opening line on a fixed template, the six checks scoring 100/100, the facts the opener was allowed to use, and the guardrail line naming where the message will actually go.
+
+![Review and send](docs/screenshots/05-review.png)
+
+**5. The send.** The guardrail states what happened in one sentence: redirected to the test inbox, founder untouched, status `sent`, button closed.
+
+![Sent through the guardrail](docs/screenshots/06-sent.png)
+
+**6. The tracker.** The same message as sent — `To phtkgmz@gmail.com (intended misbah@myjar.app) · via smtp` — with its timeline, the manual reply/bounce controls and the follow-up button.
+
+![Outreach](docs/screenshots/07-outreach.png)
+
+**7. Settings.** The guardrail switch, the test inbox it redirects to, the daily cap and gap, and SMTP reported as configured.
+
+![Settings](docs/screenshots/08-settings.png)
 
 ---
 
@@ -182,7 +209,7 @@ The **local build** is Bun + Hono + `bun:sqlite` + nodemailer, one process, one 
 | MX lookup | `node:dns` | DNS-over-HTTPS, same records |
 | CV parsing | PDF, DOCX, TXT | Verified on the hosted build with a PDF (331 characters, 6 skills); DOCX untested there; paste always works |
 
-Everything else — routes, request bodies, response shapes, scoring, composition, tracking, unsubscribe — is the same code path, which is why the same 31-check suite runs green against both.
+Everything else — routes, request bodies, response shapes, scoring, composition, tracking, unsubscribe — is the same code path, which is why the same 32-check suite runs green against both.
 
 ---
 
@@ -353,13 +380,15 @@ Everything below was run on 5 and 6 December 2026. Nothing here is an estimate.
 | Frontend build | `bun run build` | 1586 modules, 258 kB JS (74 kB gzip), 0 errors |
 | Worker bundle | `bun run build:worker` | ESM bundle, 0 errors |
 | Hosted API, local runtime (workerd) | `bash scripts/smoke-hosted.sh` | schema + seed + auth + people |
-| Hosted API, deployed preview | `BASE=https://…-preview.freebuff.site bash scripts/smoke-hosted.sh` | **31/31 checks** |
-| Local Bun API | `BASE=http://127.0.0.1:3001 SMOKE_EMAIL=… SMOKE_PASS=… bash scripts/smoke-hosted.sh` | **29/29 checks** (re-run 6 Dec) |
+| Hosted API, deployed preview | `BASE=https://…-preview.freebuff.site bash scripts/smoke-hosted.sh` | **32/32 checks** |
+| Local Bun API | `BASE=http://127.0.0.1:3001 SMOKE_EMAIL=… SMOKE_PASS=… bash scripts/smoke-hosted.sh` | **30/30 checks**, including the guardrail rewrite (6 Dec) |
 | Founder card, desktop | scripted browser check at 1200×780 | card 840×718 at top 31px, inside the viewport, body scroll locked, closes on Escape |
 | Founder card, mobile | scripted browser check at 390×780 | card 366×718, inside the viewport, scrolls inside itself |
 | Loading states | scripted browser check, 250 ms after navigation | "Loading your drafts…" and "Loading every send and its events…" visible before the data lands |
 | Horizontal overflow | `document.documentElement.scrollWidth` at 390px | 380 of 380 — no sideways scroll on mobile |
-| **Real SMTP send** | local build → a throwaway SMTP server on `127.0.0.1:2525`, guardrail on | message accepted (2,528 bytes), tool reported `transport: "smtp"`, redirected to the test inbox — ![the received message](docs/screenshots/test-email-received.png) |
+| **First real SMTP send** | local build → a throwaway SMTP server on `127.0.0.1:2525`, guardrail on | message accepted (2,528 bytes), tool reported `transport: "smtp"`, redirected to the test inbox — ![the received message](docs/screenshots/test-email-received.png) |
+| **Delivered to a real inbox (Gmail SMTP, twice)** | local build, `smtp.gmail.com:587` with an app password, guardrail on, two drafts sent from the UI | both accepted, no error: contact `to phtkgmz@gmail.com`, `intended nishchay@myjar.app` at 18:42:01Z and `intended misbah@myjar.app` at 18:59:12Z, `status: sent`, `transport: "smtp"`, `error: null` |
+| The guardrail, as the user sees it | the same run, screens 5 and 6 | "Guardrail redirected this to phtkgmz@gmail.com instead of misbah@myjar.app." — and the founder's address appears only in the `intended` column of the tracker |
 | Hosted CV extraction | `POST /api/profile/parse` with a one-page PDF on the preview | 331 characters read, six skills extracted |
 | **Clean clone** | `git clone` → `bun install --frozen-lockfile` → typecheck, build, worker build → `bun run start` → smoke | 172 packages, 0 errors, **29/29** on a brand-new database |
 | Production deployment | `curl` on the published URL | HTML 200, CSS 200, JS 200, SPA route 200, `/api/bootstrap` 401 without a session |
@@ -368,9 +397,9 @@ Everything below was run on 5 and 6 December 2026. Nothing here is an estimate.
 
 The smoke suite signs in, checks the dataset counts, ranks the founder list, opens a profile, runs an MX check, creates a draft, sends it, confirms the guardrail redirected it, downloads the captured `.eml`, reads the stats, exports the CSV and confirms an unauthenticated request is refused.
 
-The real-SMTP row is the one that used to be missing: the send went through an actual SMTP handshake into a local sink, with the guardrail rewriting the recipient to the test inbox, and the captured message is shown above exactly as it arrived (the founder's address in the subject is masked).
+Mail did leave this machine: the two Gmail rows above went through a real SMTP handshake and an authenticated submission to Google, which accepted both messages. What the repository cannot show is the inside of the inbox they landed in — that screenshot has to be taken by whoever owns the mailbox. The app-side half of that proof is screen 6, where the same message reads `To phtkgmz@gmail.com (intended misbah@myjar.app) · via smtp`.
 
-What it does **not** cover: a model-written sentence (no Ollama on this machine — the grounded path is what ran), a `.docx` upload on the worker (PDF is verified, DOCX goes through mammoth and I have not exercised it there), and a screenshot of a real mail client's inbox, since nothing left the machine.
+What it does **not** cover: a model-written sentence (no Ollama on this machine — the grounded path is what ran), and a `.docx` upload on the worker (PDF is verified, DOCX goes through mammoth and I have not exercised it there).
 
 ---
 
@@ -398,7 +427,6 @@ src/           React app (pages, components, types)
 data/          startups.json (the dataset, no addresses) · startups.local.json (gitignored Discover cache) · app.db · outbox/
 shared/        discover.ts — the free Discover pass, shared by Bun, Workers and the scripts
 scripts/       enrich.ts · enrich-founders.ts (provenance) · discover.ts (address pass) · smoke-hosted.sh
-docs/          METHODOLOGY.md — the written submission
-demo/          founding-walkthrough.webm · SCRIPT.md
+docs/          METHODOLOGY.md — the written submission · screenshots/ — the run below
 wrangler.toml  local runtime for the hosted build
 ```

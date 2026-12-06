@@ -107,7 +107,11 @@ CODE=$(curl -s -o "$W/out.json" -w "%{http_code}" -b "$JAR" "$BASE/api/outreach"
 check "outreach" 200 "$CODE"
 CONTACT=$(node -e 'const d=require("./.smoke/out.json");const c=d.contacts[0];console.log(c?c.id:"")')
 check "a contact is recorded" true "$([ -n "$CONTACT" ] && echo true || echo false)"
-check "contact transport is captured" captured "$(node -e 'const d=require("./.smoke/out.json");console.log(d.contacts[0]?.transport ?? "")')"
+# The transport is "captured" when no SMTP account is configured and "smtp" when
+# one is, so the invariant worth asserting is the guardrail: the message went to
+# the test inbox, and the founder's address is only recorded as intended.
+check "contact transport is captured or smtp" true "$(node -e 'const d=require("./.smoke/out.json");const t=d.contacts[0]?.transport;console.log(t==="captured"||t==="smtp"?"true":"false")')"
+check "guardrail rewrote the recipient" true "$(node -e 'const c=require("./.smoke/out.json").contacts[0]||{};console.log(c.actual_to&&c.intended_to&&c.actual_to!==c.intended_to?"true":"false")')"
 
 # The local Bun build writes data/outbox/*.eml to disk; only the hosted build
 # serves them back over HTTP. Any loopback base is the local build, whatever
