@@ -1,3 +1,8 @@
+/**
+ * Your profile: CV or pasted-text extraction, then the editable fields the
+ * ranker and the email writer read. Extraction only fills blanks, so a manual
+ * edit is never overwritten by a later upload.
+ */
 import { useMemo, useRef, useState } from "react";
 import { Upload, FileText, Sparkles, Plus, Trash2, Check, Loader2 } from "lucide-react";
 import type { Ctx } from "../App";
@@ -5,7 +10,7 @@ import { api } from "../lib/api";
 import type { Profile } from "../lib/types";
 import { Button, Card, Field, Tags } from "../components/ui";
 
-const EMTPY: Profile = {
+const EMPTY_PROFILE: Profile = {
   name: "",
   headline: "",
   email: "",
@@ -27,7 +32,7 @@ const EMTPY: Profile = {
 
 export default function ProfilePage({ ctx }: { ctx: Ctx }) {
   const { boot, reload, notify } = ctx;
-  const [p, setP] = useState<Profile>(boot.profile ?? EMTPY);
+  const [p, setP] = useState<Profile>(boot.profile ?? EMPTY_PROFILE);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
@@ -378,7 +383,7 @@ export default function ProfilePage({ ctx }: { ctx: Ctx }) {
             {completeness}% complete · ranking uses {p.skills.length} skills and {p.sectors.length} sectors
           </p>
           <div className="flex gap-2">
-            <Button onClick={() => setP(boot.profile ?? EMTPY)}>Discard</Button>
+            <Button onClick={() => setP(boot.profile ?? EMPTY_PROFILE)}>Discard</Button>
             <Button variant="primary" onClick={() => void save()} disabled={saving}>
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Save profile
             </Button>
@@ -427,6 +432,7 @@ export default function ProfilePage({ ctx }: { ctx: Ctx }) {
   );
 }
 
+/** Extracted facts fill blanks only; anything the user typed or saved wins. */
 function merge(prev: Profile, extracted: Partial<Profile>): Profile {
   const keep = <T,>(a: T, b: T | undefined) => (b === undefined || b === null || (Array.isArray(b) && !b.length) || b === "" ? a : b);
   return {

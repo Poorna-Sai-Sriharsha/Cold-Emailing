@@ -1,3 +1,9 @@
+/**
+ * Sending. With SMTP configured the message goes out; without it the message is
+ * written to data/outbox/ as an .eml, so the whole flow can be demonstrated
+ * without an account. The redirect guardrail is applied by the caller, which
+ * keeps the intended recipient recorded separately from the real one.
+ */
 import nodemailer from "nodemailer";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";

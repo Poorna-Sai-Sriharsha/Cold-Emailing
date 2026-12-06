@@ -1,3 +1,7 @@
+/**
+ * The only place the browser talks to the API: JSON in, JSON out, and a 401
+ * always means "your session is gone" rather than a page-level error.
+ */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
@@ -23,6 +27,7 @@ export const patch = <T,>(path: string, body: unknown) =>
 
 export const del = <T,>(path: string) => api<T>(path, { method: "DELETE" });
 
+/** "just now" / "12m ago" / "3d ago" for a stored ISO timestamp. */
 export function relTime(iso?: string | null) {
   if (!iso) return "—";
   const then = new Date(iso).getTime();
@@ -38,6 +43,7 @@ export function relTime(iso?: string | null) {
   return new Date(iso).toLocaleDateString();
 }
 
+/** First letters of the first two words, for the avatar circles. */
 export function initials(name: string) {
   return name
     .split(/\s+/)

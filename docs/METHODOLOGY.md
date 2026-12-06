@@ -272,6 +272,18 @@ State
 
 **Cloudflare Workers and D1** for the hosted build, because they were free, needed no card, and let me keep the same Hono routes. Three things genuinely differ and only three: the store is D1 instead of a file; sending is captured to an outbox table and downloadable as a `.eml` instead of going over SMTP, because Workers cannot open a socket; and MX lookups go over HTTPS DNS instead of the system resolver. Everything else — scoring, composition, tracking, unsubscribe, the CSV export — is the same code path, which is why the same thirty-one-check suite runs green against both.
 
+### The interface, and the states that are usually skipped
+
+The five screens follow the brief's order because the order *is* the product: profile, ranked people with reasons, the founder's background, a draft you can edit and check, and a tracker. The interface is deliberately quiet — one accent colour, facts in the same place on every card, and the reason for a match always shown next to the score rather than hidden behind a tooltip.
+
+What took the most time was not the layout. It was the three states that are easy to leave as an afterthought:
+
+- **Loading.** A request takes about a second on the hosted build, and an empty list looks exactly like a broken one. Every screen that fetches now shows a named loader — placeholder rows shaped like the results for the founder list, "Loading your drafts…" for review, "Loading every send and its events…" for the tracker — and the empty state is only rendered after a response has actually come back empty.
+- **Erroring.** A failed request surfaces the server's own sentence in a toast, and a missing API gets a page that names the command to start it plus a retry. Nothing fails silently into a blank panel.
+- **Working.** Drafting, discovering, verifying, sending, saving, uploading and importing all disable their button and swap the icon for a spinner, so a second click cannot queue the same action twice.
+
+The founder view is a centred card, not a side panel, because a side panel at 840px squeezes the list into a strip. Testing it produced the one real bug worth reporting: the card is `position: fixed`, and a fixed element inside an animated ancestor is positioned against that ancestor, so the backdrop dimmed the list while the card itself sat thousands of pixels down the page. Portalling it to `document.body` fixed it, and the measurement that proves it is in the README (840×718 at top 31 inside a 1200×780 viewport; 366×718 inside 390×780).
+
 ### Secrets, accounts and safety
 
 The account gates the workspace: passwords are hashed with PBKDF2 and a per-user salt, the session is an HttpOnly cookie marked Secure only when served over HTTPS, and every API route refuses an unauthenticated request. The first account created owns the install.
@@ -323,6 +335,7 @@ That last number is worth stating plainly. For this product class the model is t
 - **Open tracking is a pixel.** Apple Mail blocks most of them, so opens undercount. Clicks and replies are the numbers that mean something.
 - **One account per install.** No team model, no per-user partitioning of leads or sends.
 - **Hosted CV parsing is narrower.** Text and pasted content are reliable there; PDF and DOCX return a clear message when the bundled reader cannot run in the worker. Locally both work.
+- **The interface was checked in one browser.** Chromium at 1200×780 and 390×780, by scripted DOM measurements rather than by eye across Safari, Firefox and real phones. The layout is a single Tailwind breakpoint set and it holds at those two widths, but I have not watched it on an iPhone.
 - **The model path is unverified on this machine.** No Ollama was running during the final checks, so the deterministic opener is what I actually watched produce emails. The model path is validated and falls back correctly by design, but I have not seen a model-written sentence ship in the final build.
 
 ### Trade-offs I made and would defend

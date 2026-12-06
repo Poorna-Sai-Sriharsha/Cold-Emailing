@@ -1,3 +1,4 @@
+// Entry point: mount the app shell once, in StrictMode, with the stylesheet.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";

@@ -1,3 +1,7 @@
+/**
+ * Accounts and sessions: PBKDF2 password hashes, random session tokens in an
+ * httpOnly cookie, and the small helpers the routes use to identify the caller.
+ */
 import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { db, type User } from "./db.ts";
 

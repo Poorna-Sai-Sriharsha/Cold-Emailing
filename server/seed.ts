@@ -1,3 +1,8 @@
+/**
+ * Loads data/startups.json into SQLite and gives a new workspace a sample
+ * profile, so the app has something to rank on first sign-in. Re-running is
+ * safe: startups and people are upserted, and found addresses only fill blanks.
+ */
 import { readFileSync } from "node:fs";
 import { db, getProfile, getSettings, saveProfile, saveSettings, SAMPLE_PROFILE, DEFAULT_SETTINGS } from "./db.ts";
 

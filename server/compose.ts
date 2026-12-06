@@ -1,3 +1,9 @@
+/**
+ * Draft writing. The subject and body come from the user's template; only the
+ * opening line is generated, and only from the facts the ranker selected.
+ * A model may rewrite that one line, but the result is rejected if it adds a
+ * claim, so the grounded template is always a safe fallback.
+ */
 import type { Profile, Settings } from "./db.ts";
 import type { PersonRow, Reason, StartupRow } from "./match.ts";
 

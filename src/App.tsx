@@ -1,3 +1,9 @@
+/**
+ * App shell: checks the session, loads the workspace bootstrap, and renders one
+ * of the five flow screens behind a fixed sidebar (desktop) or a scrollable
+ * chip bar (mobile). All page-level data comes from `ctx.boot` and is refreshed
+ * through `ctx.reload`.
+ */
 import { useCallback, useEffect, useState } from "react";
 import {
   LayoutDashboard,
@@ -106,8 +112,8 @@ export default function App() {
   if (!authChecked) {
     return (
       <div className="grid min-h-screen place-items-center text-muted">
-        <div className="flex items-center gap-2 text-[13px]">
-          <Loader2 size={16} className="animate-spin" /> Loading…
+        <div className="flex items-center gap-2 text-[13px]" role="status">
+          <Loader2 size={16} className="animate-spin" /> Checking your session…
         </div>
       </div>
     );
@@ -146,7 +152,7 @@ export default function App() {
   if (!boot) {
     return (
       <div className="grid min-h-screen place-items-center text-muted">
-        <div className="flex items-center gap-2 text-[13px]">
+        <div className="flex items-center gap-2 text-[13px]" role="status">
           <Loader2 size={16} className="animate-spin" /> Loading your workspace…
         </div>
       </div>
@@ -156,7 +162,7 @@ export default function App() {
   const ctx: Ctx = { boot, reload: load, notify, go };
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh">
       <div className="mx-auto flex max-w-[1440px]">
         <aside className="sticky top-0 hidden h-screen w-[228px] shrink-0 flex-col border-r border-line bg-paper px-4 py-6 md:flex">
           <div className="px-2">
@@ -238,12 +244,14 @@ export default function App() {
         </aside>
 
         <main className="min-w-0 flex-1 px-5 pb-24 pt-6 sm:px-8 md:pt-8">
-          <div className="mb-6 flex items-center gap-2 overflow-x-auto md:hidden">
+          {/* Mobile nav: edge-to-edge scroll, with vertical room so the chips
+              never sit flush against the top of the page. */}
+          <div className="no-scrollbar -mx-5 mb-6 mt-1 flex gap-1.5 overflow-x-auto px-5 py-1.5 sm:-mx-8 sm:px-8 md:hidden">
             {NAV.map(({ id, label }) => (
               <button
                 key={id}
                 onClick={() => go(id)}
-                className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-[12px] ${
+                className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[12px] transition ${
                   tab === id ? "border-forest bg-forest text-white" : "border-line bg-surface text-muted"
                 }`}
               >

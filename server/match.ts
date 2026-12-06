@@ -1,3 +1,9 @@
+/**
+ * The ranking. A founder's score is the sum of the points from every overlap
+ * with the user's profile — sector, city, stack, interests, stage, hiring — and
+ * each overlap carries the sentence the UI shows as the reason. No fact, no
+ * points: an unrelated founder scores 0 and sorts last on purpose.
+ */
 import type { Profile } from "./db.ts";
 
 export type StartupRow = {

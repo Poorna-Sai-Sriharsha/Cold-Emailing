@@ -33,6 +33,8 @@ flowchart LR
 
 Each arrow is a real transition in the product, not a menu item: the profile is what the ranker produced, the draft is written from the profile plus the founder's record, and the contact row is created by the send.
 
+![Today](docs/screenshots/today.png)
+
 ---
 
 ## 2. What each screen does
@@ -46,6 +48,14 @@ Each arrow is a real transition in the product, not a menu item: the profile is 
 | **Review and send** | One email per founder: a fixed, editable template plus one generated opening line. Word, link and spam-phrase checks, a preview as the recipient, and a send button that respects the guardrail. Campaigns group the drafts and carry the template and follow-up. |
 | **Outreach** | Every contact with its state — sent, opened, clicked, replied, bounced, unsubscribed, failed (with the error) — its timeline, CSV export, follow-ups that are due, and one-click follow-up sends. |
 | **Settings** | Sender identity, test-inbox guardrail, SMTP, the optional local model endpoint, and the email template. |
+
+---
+
+![The ranked founder list](docs/screenshots/founders.png)
+
+![A founder's card, opened over the list](docs/screenshots/founder-card.png)
+
+![Review and send](docs/screenshots/review-send.png)
 
 ---
 
@@ -243,7 +253,21 @@ Replies are marked by hand: there is no IMAP sync, so the tool never claims some
 
 ---
 
-## 10. Run it locally
+## 10. The interface
+
+Five screens in the order the brief asks for, reachable from a fixed sidebar on desktop and a scrolling chip bar on mobile. Three rules run through all of them:
+
+- **A loader, not an empty state, while data is on its way.** The workspace splash names what it is loading; the founder list shows placeholder rows in the shape of the results; drafts, outreach and the founder card each say what they are fetching. An empty state only appears once a request has actually returned nothing, because the two look identical to a user and only one of them is true.
+- **Every action that waits, says it is waiting.** Drafting, discovering, verifying, sending, saving, uploading and importing all swap their icon for a spinner and disable the button.
+- **An error is a sentence, not a blank screen.** API failures raise a toast with the server's message; a missing API gets a full page with the command to start it and a retry button.
+
+The founder view is a centred card rather than a side panel, so the list stays visible behind it and the card is readable at 840px wide. It closes on Escape, on the backdrop and on the ×, and scrolls internally rather than moving the page. It mounts on `document.body`: a `position: fixed` element inside an animated ancestor is positioned against that ancestor, which pushed the card thousands of pixels down the page while the backdrop dimmed the list. Portalling it out of the page tree was the fix.
+
+Mobile is one column at 390px: the chip bar scrolls sideways without a visible scrollbar, the founder card fits the screen and scrolls inside itself, and the long lists drop their secondary columns rather than shrinking the text.
+
+---
+
+## 11. Run it locally
 
 ```bash
 bun install
@@ -271,7 +295,7 @@ The model only polishes the opening line. Without it, the rules-based opener is 
 
 ---
 
-## 11. Run the hosted build (Workers + D1)
+## 12. Run the hosted build (Workers + D1)
 
 ```bash
 bun run build                       # React app → dist/
@@ -284,18 +308,22 @@ npx wrangler dev --port 8788 --ip 127.0.0.1
 
 ---
 
-## 12. What was actually verified
+## 13. What was actually verified
 
-Everything below was run on 5 December 2026. Nothing here is an estimate.
+Everything below was run on 5 and 6 December 2026. Nothing here is an estimate.
 
 | Check | Command | Result |
 | --- | --- | --- |
 | Types (app, server, worker, scripts) | `bun run typecheck` | 0 errors |
-| Frontend build | `bun run build` | 1586 modules, 0 errors |
-| Worker bundle | `bun run build:worker` | 2.1 MB ESM, 0 errors |
+| Frontend build | `bun run build` | 1586 modules, 258 kB JS (74 kB gzip), 0 errors |
+| Worker bundle | `bun run build:worker` | ESM bundle, 0 errors |
 | Hosted API, local runtime (workerd) | `bash scripts/smoke-hosted.sh` | schema + seed + auth + people |
 | Hosted API, deployed preview | `BASE=https://…-preview.freebuff.site bash scripts/smoke-hosted.sh` | **31/31 checks** |
-| Local Bun API | `BASE=http://127.0.0.1:3001 SMOKE_EMAIL=… SMOKE_PASS=… bash scripts/smoke-hosted.sh` | **29/29 checks** |
+| Local Bun API | `BASE=http://127.0.0.1:3001 SMOKE_EMAIL=… SMOKE_PASS=… bash scripts/smoke-hosted.sh` | **29/29 checks** (re-run 6 Dec) |
+| Founder card, desktop | scripted browser check at 1200×780 | card 840×718 at top 31px, inside the viewport, body scroll locked, closes on Escape |
+| Founder card, mobile | scripted browser check at 390×780 | card 366×718, inside the viewport, scrolls inside itself |
+| Loading states | scripted browser check, 250 ms after navigation | "Loading your drafts…" and "Loading every send and its events…" visible before the data lands |
+| Horizontal overflow | `document.documentElement.scrollWidth` at 390px | 380 of 380 — no sideways scroll on mobile |
 | Production deployment | `curl` on the published URL | HTML 200, CSS 200, JS 200, SPA route 200, `/api/bootstrap` 401 without a session |
 | Live founder-email sample | 14 founders, first founder of 14 startups | 14/14 domains accept mail (1–8 MX hosts), 112 candidates |
 | Dataset provenance | `bun run scripts/enrich.ts`, `scripts/enrich-founders.ts` | 132/148 rows with a readable source page (16 documented failures), 26 team pages read, 48 founder quotes |
@@ -306,7 +334,7 @@ What it does **not** cover: a real SMTP send (no credentials on this machine), a
 
 ---
 
-## 13. Limitations
+## 14. Limitations
 
 - Replies are marked by hand. No IMAP sync, so no automatic reply detection.
 - One sending identity. No mailbox rotation, no warmup automation.
@@ -321,14 +349,16 @@ What it does **not** cover: a real SMTP send (no credentials on this machine), a
 
 ---
 
-## 14. Layout
+## 15. Layout
 
 ```
 server/        Bun API: routes, auth, matching, composing, email finding, mailer, extraction
 worker/        The same API for Cloudflare Workers + D1
 src/           React app (pages, components, types)
 data/          startups.json (the dataset) · app.db (created at boot) · outbox/
-scripts/       enrich.ts · enrich-founders.ts (provenance) · smoke-hosted.sh (API checks)
+shared/        discover.ts — the free Discover pass, shared by Bun, Workers and the scripts
+scripts/       enrich.ts · enrich-founders.ts (provenance) · discover.ts (address pass) · smoke-hosted.sh
 docs/          METHODOLOGY.md — the written submission
+demo/          founding-walkthrough.webm · SCRIPT.md
 wrangler.toml  local runtime for the hosted build
 ```

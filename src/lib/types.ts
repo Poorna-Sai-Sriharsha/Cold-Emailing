@@ -1,3 +1,7 @@
+/**
+ * Shapes of every API response the UI reads. They mirror the rows the server
+ * and the Worker return; keeping them here means one contract for both.
+ */
 export type User = { id: string; name: string; email: string; created_at: string };
 
 export type Reason = {
@@ -80,6 +84,7 @@ export type Bootstrap = {
   counts: Counts;
 };
 
+/** A row in the ranked list. `reasons` is what the UI shows as the why. */
 export type PersonCard = {
   id: string;
   name: string;
@@ -122,6 +127,7 @@ export type Draft = {
   checks: { checks: Check[]; score: number };
 };
 
+/** A pattern guess at an address. Never presented as verified on its own. */
 export type Candidate = { address: string; pattern: string; rank: number; note: string };
 
 /** An address read off a public page or a GitHub commit, with its source URL. */

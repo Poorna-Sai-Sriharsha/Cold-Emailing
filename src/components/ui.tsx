@@ -1,6 +1,13 @@
+/**
+ * Small shared building blocks: card, button, avatar, score ring, tag input,
+ * empty state, loading placeholders, the centred modal and the toast.
+ *
+ * Everything here is presentational. Data fetching stays in the pages so a
+ * component never needs to know which endpoint it sits on top of.
+ */
 import { type ReactNode, type ButtonHTMLAttributes, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { initials } from "../lib/api";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -144,6 +151,37 @@ export function Tags({
   );
 }
 
+/** A centred spinner with a label: one panel is loading as a whole. */
+export function Loading({ label, className = "" }: { label: string; className?: string }) {
+  return (
+    <div className={`flex items-center justify-center gap-2 py-14 text-[13px] text-muted ${className}`} role="status">
+      <Loader2 size={15} className="animate-spin" />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+/**
+ * Placeholder rows in the shape of a result list, so the layout does not jump
+ * from an empty state to a full one when the response lands.
+ */
+export function LoadingRows({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="divide-y divide-line2" aria-hidden="true">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex items-center gap-3 px-4 py-3.5">
+          <div className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-line2" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="h-2.5 w-1/3 animate-pulse rounded bg-line2" />
+            <div className="h-2 w-1/2 animate-pulse rounded bg-line2/80" />
+          </div>
+          <div className="hidden h-6 w-16 animate-pulse rounded bg-line2 sm:block" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Empty({
   icon,
   title,
@@ -156,7 +194,7 @@ export function Empty({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
       {icon ? <div className="mb-3 text-faint">{icon}</div> : null}
       <h3 className="text-[21px]">{title}</h3>
       <p className="mt-1.5 max-w-md text-[13.5px] leading-relaxed text-muted">{body}</p>

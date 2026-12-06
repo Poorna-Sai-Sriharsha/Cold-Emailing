@@ -1,3 +1,10 @@
+/**
+ * SQLite schema and the typed read/write helpers used by the routes.
+ *
+ * One file on disk (data/app.db, WAL) holds users, profile facts, settings,
+ * campaigns, drafts, contacts and events. `migrate()` adds columns added after
+ * the first release, so an existing database keeps working.
+ */
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";

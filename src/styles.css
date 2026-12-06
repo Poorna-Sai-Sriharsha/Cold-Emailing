@@ -1,3 +1,8 @@
+/*
+ * Design tokens first, then the few component classes that are repeated often
+ * enough to name, then the two entry animations. Tailwind utilities cover the
+ * rest; anything here should be worth a class.
+ */
 @import "tailwindcss";
 
 @theme {
@@ -25,6 +30,9 @@
   html {
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* Paint the paper colour at the root too, so overscroll and any area
+       outside the app shell never flashes white. */
+    background-color: var(--color-paper);
   }
   body {
     @apply bg-paper text-ink font-sans text-[14.5px];
@@ -95,6 +103,14 @@
   .linkish {
     @apply text-forest underline decoration-forest/25 underline-offset-2 hover:decoration-forest;
   }
+  /* A row that scrolls sideways (the mobile nav) without a visible scrollbar
+     taking vertical space and clipping the chips. */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @keyframes riseIn {
@@ -110,19 +126,8 @@
 .rise {
   animation: riseIn 0.22s ease-out both;
 }
-@keyframes slideIn {
-  from {
-    transform: translateX(24px);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-.slide-in {
-  animation: slideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
+/* The founder modal scales up from just under full size — enough motion to
+   read as "this opened", not enough to delay the content. */
 @keyframes popIn {
   from {
     opacity: 0;

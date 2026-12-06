@@ -1,3 +1,8 @@
+/**
+ * Founders: the ranked list with its filters, the founder modal (background,
+ * why-this-founder, found and guessed addresses), and the CSV importer.
+ * The list is server-ranked; this file only decides what to show and when.
+ */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
@@ -19,7 +24,7 @@ import {
 import type { Ctx } from "../App";
 import { api, post, relTime } from "../lib/api";
 import type { Candidate, DiscoverySummary, FoundAddress, PersonCard, PersonDetail, VerifyResult } from "../lib/types";
-import { Avatar, Button, Card, Drawer, Empty, ScoreRing, Row } from "../components/ui";
+import { Avatar, Button, Card, Drawer, Empty, Loading, LoadingRows, ScoreRing, Row } from "../components/ui";
 
 export default function People({ ctx }: { ctx: Ctx }) {
   const { boot, go, notify, reload } = ctx;
@@ -157,8 +162,12 @@ export default function People({ ctx }: { ctx: Ctx }) {
       </Card>
 
       {loading ? (
-        <Card className="flex items-center justify-center gap-2 py-16 text-[13px] text-muted">
-          <Loader2 size={15} className="animate-spin" /> Ranking {boot.dataset.founders} founders…
+        <Card className="overflow-hidden">
+          <div className="flex items-center gap-2 border-b border-line2 px-4 py-3 text-[12.5px] text-muted">
+            <Loader2 size={14} className="animate-spin" /> Ranking {boot.dataset.founders} founders against your
+            profile…
+          </div>
+          <LoadingRows rows={6} />
         </Card>
       ) : people.length === 0 ? (
         <Card>
@@ -300,17 +309,27 @@ function PersonDrawer({
   const [discovery, setDiscovery] = useState<DiscoverySummary | null>(null);
   const [discovering, setDiscovering] = useState(false);
 
+  const { notify } = ctx;
+
   useEffect(() => {
     if (!id) {
       setPerson(null);
       return;
     }
-    void api<PersonDetail>(`/api/people/${id}`).then((res) => {
-      setPerson(res);
-      setFound(res.found ?? []);
-      setDiscovery(res.discovery ?? null);
-    });
-  }, [id]);
+    // Clear the previous founder first, so the next one never shows old facts.
+    setPerson(null);
+    void api<PersonDetail>(`/api/people/${id}`)
+      .then((res) => {
+        setPerson(res);
+        setFound(res.found ?? []);
+        setDiscovery(res.discovery ?? null);
+      })
+      .catch((e) => {
+        notify(e instanceof Error ? e.message : "Could not load this founder", "err");
+        onClose();
+      });
+    // `onClose` is a fresh arrow each render, so it is deliberately not a dep.
+  }, [id, notify]);
 
   async function discover() {
     if (!person) return;
@@ -383,9 +402,7 @@ function PersonDrawer({
   return (
     <Drawer open={Boolean(id)} onClose={onClose} width={840}>
       {!person ? (
-        <div className="grid h-full place-items-center text-[13px] text-muted">
-          <Loader2 size={16} className="animate-spin" />
-        </div>
+        <Loading label="Loading this founder…" />
       ) : (
         <div className="space-y-6 p-6">
           <div className="flex items-start gap-3 pr-8">
@@ -589,6 +606,11 @@ function PersonDrawer({
                         </div>
                       </div>
                     ))}
+                    {found.length > 12 ? (
+                      <p className="px-1 text-[10.5px] text-faint">
+                        +{found.length - 12} more on this domain — the list shows the closest matches first.
+                      </p>
+                    ) : null}
                   </div>
                 ) : (
                   <p className="rounded-lg border border-dashed border-line px-2.5 py-3 text-[11px] leading-relaxed text-faint">
@@ -600,51 +622,63 @@ function PersonDrawer({
               <div className="min-w-0">
                 <h4 className="mb-1.5 text-[10.5px] uppercase tracking-[0.08em] text-faint">Pattern guesses</h4>
                 <div className="max-h-[340px] space-y-1.5 overflow-y-auto pr-1">
-              {person.candidates.map((c) => {
-                const result = verified[c.address];
-                return (
-                  <div key={c.address} className="rounded-lg border border-line bg-surface px-3 py-2">
-                    <div className="flex items-center gap-2">
-                      <span className="mono flex-1 truncate text-ink2" title={c.address}>
-                        {c.address}
-                      </span>
-                      <Button size="sm" variant="ghost" onClick={() => void verify(c, false)} disabled={verifying === c.address}>
-                        {verifying === c.address ? <Loader2 size={11} className="animate-spin" /> : "Check"}
-                      </Button>
-                      <Button size="sm" onClick={() => void useAddress(c)}>
-                        Use
-                      </Button>
-                    </div>
-                    {result ? (
-                      <div className="mt-1.5 space-y-1 border-t border-line2 pt-1.5">
-                        <div className="flex items-center gap-1.5">
-                          <ShieldCheck size={11} className={result.status === "invalid" ? "text-brick" : "text-forest"} />
-                          <span className="text-[11.5px] text-ink2">Status: {result.status}</span>
-                          <button
-                            className="ml-auto text-[10.5px] text-forest"
-                            onClick={() => void verify(c, true)}
+                  {person.candidates.map((c) => {
+                    const result = verified[c.address];
+                    return (
+                      <div key={c.address} className="rounded-lg border border-line bg-surface px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <span className="mono flex-1 truncate text-ink2" title={c.address}>
+                            {c.address}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => void verify(c, false)}
                             disabled={verifying === c.address}
                           >
-                            SMTP probe
-                          </button>
+                            {verifying === c.address ? <Loader2 size={11} className="animate-spin" /> : "Check"}
+                          </Button>
+                          <Button size="sm" onClick={() => void useAddress(c)}>
+                            Use
+                          </Button>
                         </div>
-                        {result.checks.map((ch, i) => (
-                          <p key={i} className="text-[11px] leading-relaxed text-muted">
-                            <span
-                              className={
-                                ch.state === "pass" ? "text-forest" : ch.state === "warn" ? "text-amber" : "text-brick"
-                              }
-                            >
-                              {ch.state === "pass" ? "✓" : ch.state === "warn" ? "!" : "×"}
-                            </span>{" "}
-                            {ch.label}: {ch.detail}
-                          </p>
-                        ))}
+                        {result ? (
+                          <div className="mt-1.5 space-y-1 border-t border-line2 pt-1.5">
+                            <div className="flex items-center gap-1.5">
+                              <ShieldCheck
+                                size={11}
+                                className={result.status === "invalid" ? "text-brick" : "text-forest"}
+                              />
+                              <span className="text-[11.5px] text-ink2">Status: {result.status}</span>
+                              <button
+                                className="ml-auto text-[10.5px] text-forest"
+                                onClick={() => void verify(c, true)}
+                                disabled={verifying === c.address}
+                              >
+                                SMTP probe
+                              </button>
+                            </div>
+                            {result.checks.map((ch, i) => (
+                              <p key={i} className="text-[11px] leading-relaxed text-muted">
+                                <span
+                                  className={
+                                    ch.state === "pass"
+                                      ? "text-forest"
+                                      : ch.state === "warn"
+                                        ? "text-amber"
+                                        : "text-brick"
+                                  }
+                                >
+                                  {ch.state === "pass" ? "✓" : ch.state === "warn" ? "!" : "×"}
+                                </span>{" "}
+                                {ch.label}: {ch.detail}
+                              </p>
+                            ))}
+                          </div>
+                        ) : null}
                       </div>
-                    ) : null}
-                  </div>
-                );
-              })}
+                    );
+                  })}
                 </div>
               </div>
             </div>

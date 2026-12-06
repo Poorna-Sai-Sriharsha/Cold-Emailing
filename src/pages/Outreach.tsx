@@ -1,3 +1,8 @@
+/**
+ * Outreach: the funnel, follow-ups that are due, and every contact with its
+ * status, timeline and the message exactly as it was sent. Replies and bounces
+ * are marked by hand; the app never infers an outcome.
+ */
 import { useEffect, useState } from "react";
 import {
   Download,
@@ -14,7 +19,7 @@ import {
 import type { Ctx } from "../App";
 import { api, post, relTime } from "../lib/api";
 import type { DueFollowup, Outreach as OutreachData, Stats } from "../lib/types";
-import { Button, Card, Empty } from "../components/ui";
+import { Button, Card, Empty, Loading } from "../components/ui";
 
 const STATUS_STYLE: Record<string, string> = {
   sent: "chip",
@@ -32,16 +37,23 @@ export default function Outreach({ ctx }: { ctx: Ctx }) {
   const [due, setDue] = useState<DueFollowup[]>([]);
   const [following, setFollowing] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   async function load() {
-    const [o, s, d] = await Promise.all([
-      api<OutreachData>("/api/outreach"),
-      api<Stats>("/api/stats"),
-      api<{ due: DueFollowup[] }>("/api/followups/due"),
-    ]);
-    setData(o);
-    setStats(s);
-    setDue(d.due);
+    try {
+      const [o, s, d] = await Promise.all([
+        api<OutreachData>("/api/outreach"),
+        api<Stats>("/api/stats"),
+        api<{ due: DueFollowup[] }>("/api/followups/due"),
+      ]);
+      setData(o);
+      setStats(s);
+      setDue(d.due);
+    } catch (e) {
+      ctx.notify(e instanceof Error ? e.message : "Could not load outreach", "err");
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function sendFollowups(ids?: string[]) {
@@ -75,6 +87,20 @@ export default function Outreach({ ctx }: { ctx: Ctx }) {
   }
 
   const contacts = data?.contacts ?? [];
+
+  // An empty tracker is a claim about the data; only make it once it has landed.
+  if (loading) {
+    return (
+      <div className="rise space-y-5">
+        <header>
+          <h1 className="text-[32px] leading-tight">Outreach</h1>
+        </header>
+        <Card>
+          <Loading label="Loading every send and its events…" />
+        </Card>
+      </div>
+    );
+  }
   const funnel = [
     { label: "Sent", value: stats?.sent ?? 0, icon: Send, color: "#1c3b2e" },
     { label: "Opened", value: stats?.opened ?? 0, icon: MailOpen, color: "#2c5543" },

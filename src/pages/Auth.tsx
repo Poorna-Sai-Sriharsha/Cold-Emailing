@@ -1,3 +1,7 @@
+/**
+ * Sign in / create the first account. The workspace belongs to the first user
+ * created; the form switches to sign-in once an account exists.
+ */
 import { useState } from "react";
 import { Loader2, ArrowRight, CornerDownLeft } from "lucide-react";
 import { api, post } from "../lib/api";

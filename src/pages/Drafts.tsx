@@ -1,3 +1,8 @@
+/**
+ * Review & send: the draft list, the editor with debounced autosave, the live
+ * checks panel, and sending. Every draft is written from the profile plus one
+ * shared fact, so only the opener differs between founders.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Sparkles,
@@ -17,7 +22,7 @@ import {
 import type { Ctx } from "../App";
 import { api, del, patch, post } from "../lib/api";
 import type { Campaign, Check, Draft } from "../lib/types";
-import { Avatar, Button, Card, Empty } from "../components/ui";
+import { Avatar, Button, Card, Empty, Loading } from "../components/ui";
 
 type Checks = { checks: Check[]; score: number };
 
@@ -38,16 +43,23 @@ export default function Drafts({ ctx, focusId }: { ctx: Ctx; focusId?: string })
   const [followBody, setFollowBody] = useState(boot.campaign?.followup_body ?? "");
   const [campOpen, setCampOpen] = useState(false);
   const [campBusy, setCampBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const saveTimer = useRef<number | null>(null);
   const activeRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
-    const res = await api<{ drafts: Draft[] }>("/api/drafts");
-    setDrafts(res.drafts);
-    const target = focusId && res.drafts.some((d) => d.id === focusId) ? focusId : activeRef.current;
-    const pick = target && res.drafts.some((d) => d.id === target) ? target : res.drafts[0]?.id ?? null;
-    setActiveId(pick);
-  }, [focusId]);
+    try {
+      const res = await api<{ drafts: Draft[] }>("/api/drafts");
+      setDrafts(res.drafts);
+      const target = focusId && res.drafts.some((d) => d.id === focusId) ? focusId : activeRef.current;
+      const pick = target && res.drafts.some((d) => d.id === target) ? target : res.drafts[0]?.id ?? null;
+      setActiveId(pick);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "Could not load drafts", "err");
+    } finally {
+      setLoading(false);
+    }
+  }, [focusId, notify]);
 
   useEffect(() => {
     void load();
@@ -154,6 +166,20 @@ export default function Drafts({ ctx, focusId }: { ctx: Ctx; focusId?: string })
   }
 
   const unchecked = drafts.filter((d) => d.status === "draft");
+
+  // Before the first response, show a loader: an empty state here would be a lie.
+  if (loading) {
+    return (
+      <div className="rise">
+        <header className="mb-5">
+          <h1 className="text-[32px] leading-tight">Review & send</h1>
+        </header>
+        <Card>
+          <Loading label="Loading your drafts…" />
+        </Card>
+      </div>
+    );
+  }
 
   if (!drafts.length) {
     return (

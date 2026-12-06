@@ -1,3 +1,13 @@
+/**
+ * Founding — local build.
+ *
+ * Hono routes over Bun + SQLite (data/app.db): auth, profile, the ranked people
+ * list, draft composition, sending through SMTP with a test-inbox guardrail,
+ * tracking (open pixel, click redirect, unsubscribe) and CSV import/export.
+ *
+ * The hosted Worker implements the same routes and shapes; keep the two in
+ * step whenever a response changes.
+ */
 import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";

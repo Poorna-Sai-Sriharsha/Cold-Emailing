@@ -1,3 +1,7 @@
+/**
+ * Settings: sender identity, the test-inbox guardrail, SMTP, the local model,
+ * and the template every draft starts from. Saved as one row per workspace.
+ */
 import { useState } from "react";
 import { Check, Loader2, ShieldCheck, Server, Sparkles, AlertTriangle, RotateCcw } from "lucide-react";
 import type { Ctx } from "../App";
@@ -10,7 +14,8 @@ export default function SettingsPage({ ctx }: { ctx: Ctx }) {
   const [s, setS] = useState<Settings>(boot.settings);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState<"smtp" | "ai" | null>(null);
-  const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
+  // Two separate results: a model test must not overwrite the SMTP verdict.
+  const [testResult, setTestResult] = useState<{ smtp?: { ok: boolean; detail: string }; ai?: { ok: boolean; detail: string } }>({});
 
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => setS((prev) => ({ ...prev, [key]: value }));
 
@@ -30,13 +35,13 @@ export default function SettingsPage({ ctx }: { ctx: Ctx }) {
 
   async function test(kind: "smtp" | "ai") {
     setTesting(kind);
-    setTestResult(null);
+    setTestResult((prev) => ({ ...prev, [kind]: undefined }));
     try {
       await save();
       const res = await post<{ ok: boolean; detail: string }>(`/api/settings/test-${kind}`);
-      setTestResult(res);
+      setTestResult((prev) => ({ ...prev, [kind]: res }));
     } catch (e) {
-      setTestResult({ ok: false, detail: e instanceof Error ? e.message : "Failed" });
+      setTestResult((prev) => ({ ...prev, [kind]: { ok: false, detail: e instanceof Error ? e.message : "Failed" } }));
     } finally {
       setTesting(null);
     }
@@ -207,8 +212,10 @@ export default function SettingsPage({ ctx }: { ctx: Ctx }) {
             <Button size="sm" onClick={() => void test("smtp")} disabled={testing === "smtp"}>
               {testing === "smtp" ? <Loader2 size={12} className="animate-spin" /> : null} Test connection
             </Button>
-            {testResult ? (
-              <span className={`text-[11.5px] ${testResult.ok ? "text-forest" : "text-brick"}`}>{testResult.detail}</span>
+            {testResult.smtp ? (
+              <span className={`text-[11.5px] ${testResult.smtp.ok ? "text-forest" : "text-brick"}`}>
+                {testResult.smtp.detail}
+              </span>
             ) : null}
           </div>
         </Card>
@@ -254,8 +261,10 @@ export default function SettingsPage({ ctx }: { ctx: Ctx }) {
             <Button size="sm" onClick={() => void test("ai")} disabled={testing === "ai"}>
               {testing === "ai" ? <Loader2 size={12} className="animate-spin" /> : null} Test model
             </Button>
-            {testResult ? (
-              <span className={`text-[11.5px] ${testResult.ok ? "text-forest" : "text-brick"}`}>{testResult.detail}</span>
+            {testResult.ai ? (
+              <span className={`text-[11.5px] ${testResult.ai.ok ? "text-forest" : "text-brick"}`}>
+                {testResult.ai.detail}
+              </span>
             ) : null}
           </div>
         </Card>
@@ -373,6 +382,7 @@ export default function SettingsPage({ ctx }: { ctx: Ctx }) {
   );
 }
 
+/** The body a fresh workspace starts with; Settings stores an override. */
 function defaultBodyText() {
   return `Hi {{firstName}},
 

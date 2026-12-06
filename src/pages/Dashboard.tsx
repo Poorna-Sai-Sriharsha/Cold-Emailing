@@ -1,3 +1,8 @@
+/**
+ * Today: the next step for this user, the six counters, the strongest matches
+ * and recent activity. Counts come from /api/stats; the shortlist is the top of
+ * the same ranking the Founders screen shows.
+ */
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -14,25 +19,30 @@ import {
 import type { Ctx } from "../App";
 import { api, relTime } from "../lib/api";
 import type { PersonCard, Stats } from "../lib/types";
-import { Avatar, Card, Empty, ScoreRing } from "../components/ui";
+import { Avatar, Card, Empty, Loading, ScoreRing } from "../components/ui";
 
 export default function Dashboard({ ctx }: { ctx: Ctx }) {
-  const { boot, go } = ctx;
+  const { boot, go, notify } = ctx;
   const [stats, setStats] = useState<Stats | null>(null);
   const [top, setTop] = useState<PersonCard[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     void (async () => {
-      const [s, p] = await Promise.all([
-        api<Stats>("/api/stats"),
-        api<{ people: PersonCard[] }>("/api/people?minScore=1"),
-      ]);
-      setStats(s);
-      setTop(p.people.slice(0, 5));
-      setLoading(false);
+      try {
+        const [s, p] = await Promise.all([
+          api<Stats>("/api/stats"),
+          api<{ people: PersonCard[] }>("/api/people?minScore=1"),
+        ]);
+        setStats(s);
+        setTop(p.people.slice(0, 5));
+      } catch (e) {
+        notify(e instanceof Error ? e.message : "Could not load your dashboard", "err");
+      } finally {
+        setLoading(false);
+      }
     })();
-  }, [boot.counts.drafts, boot.counts.sent]);
+  }, [boot.counts.drafts, boot.counts.sent, notify]);
 
   const profile = boot.profile;
   const next =
@@ -102,11 +112,11 @@ export default function Dashboard({ ctx }: { ctx: Ctx }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {[
           { label: "Founders ranked", value: boot.dataset.founders, icon: Users, note: `${boot.dataset.startups} startups` },
-          { label: "Drafts ready", value: stats?.drafts ?? 0, icon: Mail, note: "awaiting your review" },
-          { label: "Sent", value: stats?.sent ?? 0, icon: Send, note: "test sends included" },
-          { label: "Opens", value: `${stats?.openRate ?? 0}%`, icon: MousePointerClick, note: `${stats?.opened ?? 0} of ${stats?.sent ?? 0}` },
-          { label: "Failed", value: stats?.failed ?? 0, icon: XCircle, note: "seen in Outreach" },
-          { label: "Follow-ups due", value: stats?.dueFollowups ?? 0, icon: CalendarClock, note: "replied sends are skipped" },
+          { label: "Drafts ready", value: stats?.drafts ?? "—", icon: Mail, note: "awaiting your review" },
+          { label: "Sent", value: stats?.sent ?? "—", icon: Send, note: "test sends included" },
+          { label: "Opens", value: stats ? `${stats.openRate}%` : "—", icon: MousePointerClick, note: stats ? `${stats.opened} of ${stats.sent}` : "counting" },
+          { label: "Failed", value: stats?.failed ?? "—", icon: XCircle, note: "seen in Outreach" },
+          { label: "Follow-ups due", value: stats?.dueFollowups ?? "—", icon: CalendarClock, note: "replied sends are skipped" },
         ].map(({ label, value, icon: Icon, note }) => (
           <Card key={label} className="p-4">
             <div className="flex items-center justify-between">
@@ -119,7 +129,9 @@ export default function Dashboard({ ctx }: { ctx: Ctx }) {
         ))}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+      {/* items-start: the shortlist sizes to its rows instead of stretching to
+          match the taller side column and leaving a block of empty card. */}
+      <div className="grid items-start gap-5 lg:grid-cols-[1.35fr_1fr]">
         <Card className="p-5">
           <div className="mb-4 flex items-center justify-between">
             <div>
@@ -132,7 +144,7 @@ export default function Dashboard({ ctx }: { ctx: Ctx }) {
           </div>
 
           {loading ? (
-            <p className="py-8 text-center text-[13px] text-faint">Ranking…</p>
+            <Loading label="Ranking founders against your profile…" />
           ) : top.length === 0 ? (
             <Empty
               title="No matches yet"
