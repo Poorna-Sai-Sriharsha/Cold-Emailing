@@ -42,7 +42,7 @@ Each arrow is a real transition in the product, not a menu item: the profile is 
 | Screen | What it does |
 | --- | --- |
 | **Account** | Sign up or sign in. One workspace per install, PBKDF2 password hashing, HttpOnly session cookie, every `/api` route closed without it. |
-| **Your profile** | Upload a CV (PDF, DOCX or TXT) or type. Facts are extracted locally into education, roles, skills, interests, target sectors, cities and stage. No model, no API key, no upload to a third party. |
+| **Your profile** | Upload a CV (PDF, DOCX or TXT) or type. Facts are extracted by the app itself into education, roles, skills, interests, target sectors, cities and stage. No model, no API key, nothing sent to a third party. |
 | **Find people** | All 292 founders ranked by a score built only from facts you share, with the reason and its point value shown. Filter by sector, city, stage, hiring and score. Import your own leads from a CSV. |
 | **Profile view** | The founder, the company, what they build, what stands out, every match reason with its evidence, the founder's background (see below), eight email candidates with live checks, and their contact history. |
 | **Review and send** | One email per founder: a fixed, editable template plus one generated opening line. Word, link and spam-phrase checks, a preview as the recipient, and a send button that respects the guardrail. Campaigns group the drafts and carry the template and follow-up. |
@@ -147,7 +147,7 @@ The **local build** is Bun + Hono + `bun:sqlite` + nodemailer, one process, one 
 | State | `data/app.db` (SQLite file) | D1 (SQLite over HTTP), same schema |
 | Sending | nodemailer over SMTP, or captured to `data/outbox/*.eml` | Always captured to an `outbox` table, downloadable as `.eml` from Outreach |
 | MX lookup | `node:dns` | DNS-over-HTTPS, same records |
-| CV parsing | PDF, DOCX, TXT | TXT and pasted text reliably; PDF/DOCX return a clear message if the bundled reader cannot run |
+| CV parsing | PDF, DOCX, TXT | Verified on the hosted build with a PDF (331 characters, 6 skills); DOCX untested there; paste always works |
 
 Everything else — routes, request bodies, response shapes, scoring, composition, tracking, unsubscribe — is the same code path, which is why the same 31-check suite runs green against both.
 
@@ -326,13 +326,18 @@ Everything below was run on 5 and 6 December 2026. Nothing here is an estimate.
 | Founder card, mobile | scripted browser check at 390×780 | card 366×718, inside the viewport, scrolls inside itself |
 | Loading states | scripted browser check, 250 ms after navigation | "Loading your drafts…" and "Loading every send and its events…" visible before the data lands |
 | Horizontal overflow | `document.documentElement.scrollWidth` at 390px | 380 of 380 — no sideways scroll on mobile |
+| **Real SMTP send** | local build → a throwaway SMTP server on `127.0.0.1:2525`, guardrail on | message accepted (2,528 bytes), tool reported `transport: "smtp"`, redirected to the test inbox — ![the received message](docs/screenshots/test-email-received.png) |
+| Hosted CV extraction | `POST /api/profile/parse` with a one-page PDF on the preview | 331 characters read, six skills extracted |
+| **Clean clone** | `git clone` → `bun install --frozen-lockfile` → typecheck, build, worker build → `bun run start` → smoke | 172 packages, 0 errors, **29/29** on a brand-new database |
 | Production deployment | `curl` on the published URL | HTML 200, CSS 200, JS 200, SPA route 200, `/api/bootstrap` 401 without a session |
 | Live founder-email sample | 14 founders, first founder of 14 startups | 14/14 domains accept mail (1–8 MX hosts), 112 candidates |
 | Dataset provenance | `bun run scripts/enrich.ts`, `scripts/enrich-founders.ts` | 132/148 rows with a readable source page (16 documented failures), 26 team pages read, 48 founder quotes |
 
 The smoke suite signs in, checks the dataset counts, ranks the founder list, opens a profile, runs an MX check, creates a draft, sends it, confirms the guardrail redirected it, downloads the captured `.eml`, reads the stats, exports the CSV and confirms an unauthenticated request is refused.
 
-What it does **not** cover: a real SMTP send (no credentials on this machine), a model-written sentence (no Ollama running here), and the visual layout in a browser.
+The real-SMTP row is the one that used to be missing: the send went through an actual SMTP handshake into a local sink, with the guardrail rewriting the recipient to the test inbox, and the captured message is shown above exactly as it arrived (the founder's address in the subject is masked).
+
+What it does **not** cover: a model-written sentence (no Ollama on this machine — the grounded path is what ran), a `.docx` upload on the worker (PDF is verified, DOCX goes through mammoth and I have not exercised it there), and a screenshot of a real mail client's inbox, since nothing left the machine.
 
 ---
 

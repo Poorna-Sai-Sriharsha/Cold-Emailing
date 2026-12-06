@@ -336,7 +336,7 @@ That last number is worth stating plainly. For this product class the model is t
 - **Only 48 founders have a quoted biography.** The other 244 work at companies that do not publish a readable team page. The card omits the row rather than filling it.
 - **Open tracking is a pixel.** Apple Mail blocks most of them, so opens undercount. Clicks and replies are the numbers that mean something.
 - **One account per install.** No team model, no per-user partitioning of leads or sends.
-- **Hosted CV parsing is narrower.** Text and pasted content are reliable there; PDF and DOCX return a clear message when the bundled reader cannot run in the worker. Locally both work.
+- **Hosted CV parsing works for PDF, DOCX is unverified.** `unpdf` runs inside the worker: a one-page PDF returned 331 characters and six skills on the deployed preview. DOCX goes through mammoth there and I did not have a real `.docx` to test with, so the UI's "paste the text instead" path is the fallback I can vouch for. Line structure matters too — a PDF with no line breaks parses into one long paragraph, which is exactly what that test produced.
 - **The interface was checked in one browser.** Chromium at 1200×780 and 390×780, by scripted DOM measurements rather than by eye across Safari, Firefox and real phones. The layout is a single Tailwind breakpoint set and it holds at those two widths, but I have not watched it on an iPhone.
 - **The model path is unverified on this machine.** No Ollama was running during the final checks, so the deterministic opener is what I actually watched produce emails. The model path is validated and falls back correctly by design, but I have not seen a model-written sentence ship in the final build.
 
