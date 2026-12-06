@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2, ArrowRight } from "lucide-react";
+import { Loader2, ArrowRight, CornerDownLeft } from "lucide-react";
 import { api, post } from "../lib/api";
 import type { User } from "../lib/types";
 
@@ -127,7 +127,7 @@ export default function AuthPage({ hasUsers, onAuthed }: { hasUsers: boolean; on
             </button>
           </form>
 
-          <div className="mt-5 text-[12px]">
+          <div className="mt-5 flex items-center justify-between text-[12px]">
             <button
               type="button"
               className="text-muted hover:text-ink"
@@ -137,6 +137,18 @@ export default function AuthPage({ hasUsers, onAuthed }: { hasUsers: boolean; on
               }}
             >
               {isRegister ? "I already have an account" : "Create the first account"}
+            </button>
+            <button
+              type="button"
+              className="flex items-center gap-1 text-faint hover:text-ink"
+              onClick={() => {
+                setEmail("poorna@example.com");
+                setPassword("password123");
+                if (!hasUsers) setName("Poorna");
+                setMode(hasUsers ? "login" : "register");
+              }}
+            >
+              <CornerDownLeft size={11} /> sample credentials
             </button>
           </div>
 
