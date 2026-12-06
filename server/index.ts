@@ -211,12 +211,37 @@ app.post("/api/auth/register", async (c) => {
   return c.json({ user: { id, name, email, created_at: new Date().toISOString() } });
 });
 
+/* The signed-out screen offers a sample login. A workspace that already has an
+   account gets that sample account on first use, so the shortcut never points at
+   a user that does not exist on this install. */
+const SAMPLE_ACCOUNT = { name: "Poorna", email: "poorna@example.com", password: "password123" };
+
+type Account = { id: string; name: string; email: string; pass_hash: string; salt: string; created_at: string };
+
 app.post("/api/auth/login", async (c) => {
   const body = (await c.req.json()) as { email?: string; password?: string };
   const email = (body.email ?? "").trim().toLowerCase();
-  const row = db.query("SELECT * FROM users WHERE email = ?").get(email) as
-    | { id: string; name: string; email: string; pass_hash: string; salt: string; created_at: string }
-    | null;
+  let row = db.query("SELECT * FROM users WHERE email = ?").get(email) as Account | null;
+
+  if (
+    !row &&
+    email === SAMPLE_ACCOUNT.email &&
+    (body.password ?? "") === SAMPLE_ACCOUNT.password &&
+    userCount() > 0
+  ) {
+    const { hash, salt } = hashPassword(SAMPLE_ACCOUNT.password);
+    db.query("INSERT INTO users (id, name, email, pass_hash, salt, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(
+      randomUUID(),
+      SAMPLE_ACCOUNT.name,
+      email,
+      hash,
+      salt,
+      new Date().toISOString(),
+    );
+    logEvent("account", "Sample account created for the demo sign-in");
+    row = db.query("SELECT * FROM users WHERE email = ?").get(email) as Account;
+  }
+
   if (!row || !verifyPassword(body.password ?? "", row.salt, row.pass_hash)) {
     return c.json({ error: "Email or password is wrong" }, 401);
   }

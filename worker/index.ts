@@ -576,14 +576,37 @@ app.post("/api/auth/register", async (c) => {
   return c.json({ user: { id, name, email, created_at: new Date().toISOString() } });
 });
 
+/* The signed-out screen offers a sample login. A workspace that already has an
+   account gets that sample account on first use, so the shortcut never points at
+   a user that does not exist on this install. */
+const SAMPLE_ACCOUNT = { name: "Poorna", email: "poorna@example.com", password: "password123" };
+
+type Account = { id: string; name: string; email: string; pass_hash: string; salt: string; created_at: string };
+
 app.post("/api/auth/login", async (c) => {
   const body = (await c.req.json()) as { email?: string; password?: string };
   const email = (body.email ?? "").trim().toLowerCase();
-  const found = await row<{ id: string; name: string; email: string; pass_hash: string; salt: string; created_at: string }>(
-    c.env,
-    "SELECT * FROM users WHERE email = ?",
-    email,
-  );
+  let found = await row<Account>(c.env, "SELECT * FROM users WHERE email = ?", email);
+
+  if (!found && email === SAMPLE_ACCOUNT.email && (body.password ?? "") === SAMPLE_ACCOUNT.password) {
+    const existing = await row<{ n: number }>(c.env, "SELECT COUNT(*) AS n FROM users");
+    if ((existing?.n ?? 0) > 0) {
+      const { hash, salt } = await hashPassword(SAMPLE_ACCOUNT.password);
+      await run(
+        c.env,
+        "INSERT INTO users (id, name, email, pass_hash, salt, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        crypto.randomUUID(),
+        SAMPLE_ACCOUNT.name,
+        email,
+        hash,
+        salt,
+        new Date().toISOString(),
+      );
+      await logEvent(c.env, "account", "Sample account created for the demo sign-in");
+      found = await row<Account>(c.env, "SELECT * FROM users WHERE email = ?", email);
+    }
+  }
+
   if (!found || !(await verifyPassword(body.password ?? "", found.salt, found.pass_hash))) {
     return c.json({ error: "Email or password is wrong" }, 401);
   }
