@@ -570,7 +570,9 @@ function PersonDrawer({
                 : "Nothing read yet. Discover fetches their contact, about, team, privacy and press pages, security.txt, and public GitHub commits — free, no keys."}
             </p>
 
-            <div className="grid grid-cols-[1.12fr_1fr] gap-3">
+            {/* Side by side on desktop; stacked on a phone, where two columns
+                would truncate every address to unreadable. */}
+            <div className="grid gap-3 sm:grid-cols-[1.12fr_1fr]">
               <div className="min-w-0">
                 <h4 className="mb-1.5 flex items-center gap-1 text-[10.5px] uppercase tracking-[0.08em] text-faint">
                   <Globe size={10} /> Found — public sources
