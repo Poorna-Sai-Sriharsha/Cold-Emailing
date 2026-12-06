@@ -381,7 +381,7 @@ function PersonDrawer({
   }
 
   return (
-    <Drawer open={Boolean(id)} onClose={onClose} width={620}>
+    <Drawer open={Boolean(id)} onClose={onClose} width={840}>
       {!person ? (
         <div className="grid h-full place-items-center text-[13px] text-muted">
           <Loader2 size={16} className="animate-spin" />
@@ -553,35 +553,33 @@ function PersonDrawer({
                 : "Nothing read yet. Discover fetches their contact, about, team, privacy and press pages, security.txt, and public GitHub commits — free, no keys."}
             </p>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-[1.12fr_1fr] gap-3">
               <div className="min-w-0">
                 <h4 className="mb-1.5 flex items-center gap-1 text-[10.5px] uppercase tracking-[0.08em] text-faint">
                   <Globe size={10} /> Found — public sources
                 </h4>
                 {found.length ? (
-                  <div className="space-y-1.5">
+                  <div className="max-h-[340px] space-y-1.5 overflow-y-auto pr-1">
                     {found.slice(0, 12).map((f) => (
                       <div key={f.address} className="rounded-lg border border-line bg-surface px-2.5 py-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="mono min-w-0 flex-1 break-all text-[11px] leading-snug text-ink2">
-                            {f.address}
-                          </span>
-                          <span className={f.nearName ? "chip chip-green" : "chip"}>
+                        <p className="mono truncate text-[11px] text-ink2" title={f.address}>
+                          {f.address}
+                        </p>
+                        <div className="mt-1 flex items-center justify-between gap-2 whitespace-nowrap">
+                          <span className={`${f.nearName ? "chip chip-green" : "chip"} shrink-0`}>
                             {f.via === "github" ? <Github size={9} /> : null}
                             {f.nearName ? "named" : f.role ? "team" : f.via}
                           </span>
-                        </div>
-                        <div className="mt-1 flex items-center gap-1.5">
                           <a
                             href={f.sourceUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="mono flex-1 truncate text-[10px] text-forest hover:underline"
+                            className="mono min-w-0 flex-1 truncate text-[10px] text-forest hover:underline"
                           >
                             {f.sourceLabel} ↗
                           </a>
                           <button
-                            className="text-[10.5px] text-forest"
+                            className="shrink-0 text-[10.5px] text-forest"
                             onClick={() =>
                               void useAddress({ address: f.address, pattern: f.via, rank: 0, note: "found" }, f.sourceUrl)
                             }
@@ -601,14 +599,15 @@ function PersonDrawer({
 
               <div className="min-w-0">
                 <h4 className="mb-1.5 text-[10.5px] uppercase tracking-[0.08em] text-faint">Pattern guesses</h4>
-                <div className="space-y-1.5">
+                <div className="max-h-[340px] space-y-1.5 overflow-y-auto pr-1">
               {person.candidates.map((c) => {
                 const result = verified[c.address];
                 return (
                   <div key={c.address} className="rounded-lg border border-line bg-surface px-3 py-2">
                     <div className="flex items-center gap-2">
-                      <span className="mono flex-1 truncate text-ink2">{c.address}</span>
-                      <span className="hidden text-[10.5px] text-faint sm:block">{c.pattern}</span>
+                      <span className="mono flex-1 truncate text-ink2" title={c.address}>
+                        {c.address}
+                      </span>
                       <Button size="sm" variant="ghost" onClick={() => void verify(c, false)} disabled={verifying === c.address}>
                         {verifying === c.address ? <Loader2 size={11} className="animate-spin" /> : "Check"}
                       </Button>

@@ -180,7 +180,7 @@ export function Drawer({
     <div className="fixed inset-0 z-40 flex justify-end">
       <div className="absolute inset-0 bg-ink/20 backdrop-blur-[1px]" onClick={onClose} />
       <div
-        className="slide-in relative h-full w-full overflow-y-auto border-l border-line bg-paper shadow-2xl"
+        className="slide-in relative max-h-[100dvh] w-full overflow-y-auto border-l border-line bg-paper shadow-2xl"
         style={{ maxWidth: width }}
       >
         <button
