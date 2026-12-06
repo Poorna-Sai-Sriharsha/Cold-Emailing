@@ -286,6 +286,19 @@ What took the most time was not the layout. It was the three states that are eas
 
 The founder view is a centred card, not a side panel, because a side panel at 840px squeezes the list into a strip. Testing it produced the one real bug worth reporting: the card is `position: fixed`, and a fixed element inside an animated ancestor is positioned against that ancestor, so the backdrop dimmed the list while the card itself sat thousands of pixels down the page. Portalling it to `document.body` fixed it, and the measurement that proves it is in the README (840×718 at top 31 inside a 1200×780 viewport; 366×718 inside 390×780).
 
+### One account, and what a send actually does
+
+The product is a tool for one job-seeker, not a multi-tenant SaaS, so a workspace belongs to its first user and there is no second sign-up. On the hosted link that means a reviewer cannot register; they sign in with the sample account shown on the screen (`poorna@example.com` / `password123`), which the app provisions on first use. A second registration is refused with `409 This workspace already has an account. Sign in instead.` — I chose that over a fake "team" model I would have had to build and could not have justified in the time.
+
+The more important consequence is what the send button means in each runtime, because the brief is explicit that no founder may be emailed:
+
+- **Hosted:** Workers cannot open an SMTP socket, so the message is composed in full, stored with `transport: "captured"` and served back as the exact MIME message (`.eml`). The loop a reviewer can exercise end to end is draft → checks → send → captured contact → timeline → `.eml` download.
+- **Local:** the build has a real SMTP client. Configure any mailbox in Settings, put your own address in the test inbox, leave the guardrail on, and the message is delivered through that account while the founder stays in the `intended` column. I ran exactly that against Gmail SMTP: `transport: "smtp"`, `ok: true`, contact `to: phtkgmz@gmail.com`, `intended: nishchay@myjar.app`, `status: sent`, `error: null`.
+
+I deliberately did not add a hosted mail relay, because every option for one is an API key at a vendor, which the brief rules out. The honest split — a public link that captures, a local build that delivers — is in the README with the commands and the responses, rather than left for a reviewer to discover by pressing send and wondering where the email went.
+
+Credentials are stored per install in `data/app.db`, which is gitignored and never committed. That also means SMTP settings are not per account: anyone who opens this same local copy sends from the configured mailbox, so the password field should be cleared before the folder changes hands.
+
 ### Secrets, accounts and safety
 
 The account gates the workspace: passwords are hashed with PBKDF2 and a per-user salt, the session is an HttpOnly cookie marked Secure only when served over HTTPS, and every API route refuses an unauthenticated request. The first account created owns the install.

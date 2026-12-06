@@ -16,6 +16,39 @@ The live app is a Cloudflare Worker with a D1 database. Nothing is seeded with f
 
 ---
 
+## Trying it: who can sign in, and what "send" actually does
+
+This is the part that surprises people, so it is stated here rather than buried.
+
+**The hosted link has one account, not a sign-up form.** A workspace belongs to its first user, so a second registration is refused and you sign in with the sample credentials printed on the sign-in screen:
+
+```
+email:    poorna@example.com
+password: password123
+```
+
+**On the hosted build, a send is captured, not delivered.** Cloudflare Workers have no SMTP socket, so the app composes the message in full, records it with `transport: "captured"` and serves that exact MIME message back as a downloadable `.eml` from Outreach. The guardrail is on either way, so the recipient is rewritten to the test inbox and the founder is only ever recorded as *intended*. Press Send, then open Outreach to see the contact, its timeline and the `.eml`.
+
+**To deliver a real email, run it locally.** The local build has a real SMTP client:
+
+```bash
+bun install
+bun run dev            # API on :3001, app on :5173
+```
+
+Create the first account (it is then yours), open **Settings → SMTP**, and enter host `smtp.gmail.com`, port `587`, STARTTLS, your address and a 16-character Gmail **app password** (a normal account password is refused by Google: `535 5.7.8 BadCredentials`). Set **Test inbox** to your own address, keep the guardrail on, press **Test connection**, then send a draft. The message is delivered through your SMTP account, and the founder's address stays in the `intended` column.
+
+Credentials are stored in `data/app.db` (gitignored) and are **per install, not per account** — if you pass this folder to someone else, clear the SMTP password in Settings first.
+
+| Proof, 6 December 2026 | What was run | Result |
+| --- | --- | --- |
+| A second account is refused | `POST /api/auth/register` with `reviewer-check@example.com`, on production and preview | `409 {"error":"This workspace already has an account. Sign in instead."}` |
+| The sample account signs in | `POST /api/auth/login` with `poorna@example.com` | `200` on both environments; the app provisions that sample account on first sign-in |
+| A hosted send is captured | `scripts/smoke-hosted.sh` against production (31/31) | contact `transport: "captured"`, `.eml` download `200` and starts with `To: ` |
+| A local send is delivered | Settings → Gmail SMTP → Send, guardrail on | `ok: true, transport: "smtp"`; contact `to: phtkgmz@gmail.com`, `intended: nishchay@myjar.app`, `status: sent`, `error: null` |
+
+---
+
 ## 1. The flow
 
 The assignment asks for five steps, in this order. They are the five screens.

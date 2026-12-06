@@ -16,3 +16,4 @@ data/app.db-shm
 worker-build/
 data/enrich-report.json
 data/startups.local.json
+.gmail-app-password
