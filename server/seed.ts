@@ -3,7 +3,7 @@
  * profile, so the app has something to rank on first sign-in. Re-running is
  * safe: startups and people are upserted, and found addresses only fill blanks.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { db, getProfile, getSettings, saveProfile, saveSettings, SAMPLE_PROFILE, DEFAULT_SETTINGS } from "./db.ts";
 
 type SeedStartup = {
@@ -40,7 +40,12 @@ const slug = (s: string) =>
     .replace(/(^-|-$)/g, "");
 
 export function seedDatabase() {
-  const seedPath = new URL("../data/startups.json", import.meta.url);
+  // The committed dataset carries no addresses. A local Discover run writes a
+  // gitignored copy that includes them; prefer it when it exists so a fresh
+  // local workspace shows what the pass found without publishing anyone's
+  // address to the repository.
+  const localPath = new URL("../data/startups.local.json", import.meta.url);
+  const seedPath = existsSync(localPath) ? localPath : new URL("../data/startups.json", import.meta.url);
   const seed = JSON.parse(readFileSync(seedPath, "utf8")) as {
     startups: SeedStartup[];
     meta: { version: string };

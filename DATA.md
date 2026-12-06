@@ -154,22 +154,26 @@ On 6 December 2026, `bun run scripts/discover.ts` ran the pass over the whole da
 
 Where the addresses came from: contact 109, home page 109, privacy policy 88, GitHub 73, about 10, press 8, security.txt 5, team 1.
 
-**The honest headline: 403 addresses, 2 founders.** Two thirds of these companies do publish a contactable address, but it is a support desk or a grievance officer named under a privacy policy — not the founder. Exactly two founders had a personal address discoverable this way (both from GitHub commit author fields, both on gmail). That is the real shape of the problem: the address you want is almost never the one that is published. It is the reason the pattern + MX path below still exists, and the reason the UI shows found addresses and generated candidates side by side instead of hiding one behind the other.
+**None of those addresses are in the repository: the committed dataset stores companies, founders, domains and source URLs, and the pass writes addresses to the gitignored `data/startups.local.json` (locally) or the private D1 database (hosted). The numbers below are reproducible; the addresses are not published.
+
+**The honest headline: 403 addresses, 2 founders.**** Two thirds of these companies do publish a contactable address, but it is a support desk or a grievance officer named under a privacy policy — not the founder. Exactly two founders had a personal address discoverable this way (both from GitHub commit author fields, both on gmail). That is the real shape of the problem: the address you want is almost never the one that is published. It is the reason the pattern + MX path below still exists, and the reason the UI shows found addresses and generated candidates side by side instead of hiding one behind the other.
 
 Two details worth recording. Zerodha, Eternal (Zomato), Digantara and Bira 91 answer no page to an automated fetch at all — 0 of 9 — and the report says so rather than showing an empty success. And GitHub's unauthenticated API allows 60 requests an hour, which one full run exhausts; the pass therefore reads commit `.patch` files (served by github.com, no quota) and uses `?until=<founding year>` to look at the commits founders actually wrote, which are years old and invisible in the latest-commits feed. That fallback produced both of the founder matches.
 
 **1. Pattern generation (free).** From `name + company domain`, generate the conventions Indian companies actually use:
 
 ```
-first@            harshil@razorpay.com
-first.last@       harshil.mathur@razorpay.com
-flast@            hmathur@razorpay.com
-firstlast@        harshilmathur@razorpay.com
-f.last@           h.mathur@razorpay.com
-first_last@       harshil_mathur@razorpay.com
-first-last@       harshil-mathur@razorpay.com
-last@             mathur@razorpay.com
+first@            first@acme.in
+first.last@       first.last@acme.in
+flast@            flast@acme.in
+firstlast@        firstlast@acme.in
+f.last@           f.last@acme.in
+first_last@       first_last@acme.in
+first-last@       first-last@acme.in
+last@             last@acme.in
 ```
+
+The real candidates are only ever produced at runtime, from a founder's own name and their company's domain. This document and the repository use a placeholder domain; no address belonging to a person appears in either.
 
 Eight candidates per founder, ranked by observed frequency. Free, instant, and wrong maybe half the time on its own — which is why every candidate is labelled "pattern guess, not verified" until a check runs.
 

@@ -109,6 +109,8 @@ On 6 December 2026 I ran the Discover pass across all 148 startups with `bun run
 
 Where they came from: contact pages 109, home pages 109, privacy policies 88, GitHub commits 73, about 10, press 8, security.txt 5, team 1.
 
+**None of those addresses are in the repository.** The committed dataset carries companies, founders, domains and the URL each fact came from, and no address at all. The pass writes what it found to `data/startups.local.json`, which is gitignored, and the hosted build keeps them in its private D1 database. The method and the counts are public and reproducible; the personal data is not. A fresh clone therefore starts with zero cached addresses and fills them by pressing Discover — the honest default, and the only one the brief allows.
+
 | Measure | Result |
 | --- | --- |
 | Startups scanned | 148 |

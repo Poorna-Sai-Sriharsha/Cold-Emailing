@@ -230,6 +230,8 @@ flowchart LR
 
 Every candidate is labelled with how it was obtained. Nothing is shown as "verified" because a pattern looked plausible, and the SMTP probe reports "port 25 blocked" instead of guessing when the network forbids it.
 
+**No address is in this repository.** The committed dataset stores companies, founders, domains and provenance URLs — never an email address belonging to a person. A Discover run writes its results to `data/startups.local.json`, which is gitignored, and the hosted build keeps the found addresses in its private D1 database. The numbers from the measured pass are below; the addresses themselves stay where they belong.
+
 ---
 
 ## 9. Sending, guardrails and tracking
@@ -355,7 +357,7 @@ What it does **not** cover: a real SMTP send (no credentials on this machine), a
 server/        Bun API: routes, auth, matching, composing, email finding, mailer, extraction
 worker/        The same API for Cloudflare Workers + D1
 src/           React app (pages, components, types)
-data/          startups.json (the dataset) · app.db (created at boot) · outbox/
+data/          startups.json (the dataset, no addresses) · startups.local.json (gitignored Discover cache) · app.db · outbox/
 shared/        discover.ts — the free Discover pass, shared by Bun, Workers and the scripts
 scripts/       enrich.ts · enrich-founders.ts (provenance) · discover.ts (address pass) · smoke-hosted.sh
 docs/          METHODOLOGY.md — the written submission

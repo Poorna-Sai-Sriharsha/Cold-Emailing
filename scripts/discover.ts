@@ -13,7 +13,7 @@
  *   bun run scripts/discover.ts            # all startups
  *   bun run scripts/discover.ts --limit 12 # a sample
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { discoverDomain, matchFoundToPeople, type FoundAddress } from "../shared/discover.ts";
 
 type Person = {
@@ -35,8 +35,12 @@ type Startup = {
   discoveryAt?: string;
 };
 
-const DATA = new URL("../data/startups.json", import.meta.url);
+const PUBLIC = new URL("../data/startups.json", import.meta.url);
+// Addresses are personal data, so they never go into the committed dataset.
+// The pass writes a gitignored local copy, which the seed prefers when present.
+const LOCAL = new URL("../data/startups.local.json", import.meta.url);
 const REPORT = new URL("../data/discovery.json", import.meta.url);
+const DATA = existsSync(LOCAL) ? LOCAL : PUBLIC;
 const dataset = JSON.parse(readFileSync(DATA, "utf8")) as {
   meta: Record<string, unknown>;
   startups: Startup[];

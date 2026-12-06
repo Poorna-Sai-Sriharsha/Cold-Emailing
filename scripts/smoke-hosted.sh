@@ -110,8 +110,13 @@ check "a contact is recorded" true "$([ -n "$CONTACT" ] && echo true || echo fal
 check "contact transport is captured" captured "$(node -e 'const d=require("./.smoke/out.json");console.log(d.contacts[0]?.transport ?? "")')"
 
 # The local Bun build writes data/outbox/*.eml to disk; only the hosted build
-# serves them back over HTTP.
-if [ "$BASE" = "http://127.0.0.1:3001" ]; then
+# serves them back over HTTP. Any loopback base is the local build, whatever
+# port it was started on.
+case "$BASE" in
+  http://127.0.0.1:*|http://localhost:*) LOCAL_BUILD=1 ;;
+  *) LOCAL_BUILD=0 ;;
+esac
+if [ "$LOCAL_BUILD" = "1" ]; then
   echo "  · .eml download is hosted-only (local build writes data/outbox/)"
 else
   CODE=$(curl -s -o "$W/eml.txt" -w "%{http_code}" -b "$JAR" "$BASE/api/outbox/$CONTACT.eml")
