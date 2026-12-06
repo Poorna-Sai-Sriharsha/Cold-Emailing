@@ -32,6 +32,7 @@ import { seedDatabase } from "./seed.ts";
 import { rankAll, scorePerson, type PersonRow, type StartupRow } from "./match.ts";
 import { buildDraft, checkEmail, aiLine, buildContext, groundLine, renderTemplate } from "./compose.ts";
 import { emailCandidates, verifyEmail, EMAIL_COST_MODEL } from "./emailfind.ts";
+import { discoverDomain, matchFoundToPeople, type DiscoveryReport } from "../shared/discover.ts";
 import { sendMail, pixel } from "./mailer.ts";
 import { parseCv, extractTextFromUpload } from "./extract.ts";
 
@@ -97,6 +98,8 @@ function personCard(person: PersonRow, startup: StartupRow, profile: Profile) {
     role: person.role,
     email: person.email,
     emailStatus: person.email_status,
+    emailSourceUrl: person.email_source_url ?? null,
+    emailVia: person.email_via ?? null,
     source: person.source ?? "dataset",
     score,
     reasons,
@@ -400,24 +403,81 @@ app.get("/api/people/:id", (c) => {
   const card = personCard(person, startup, profile);
   const drafts = db.query("SELECT * FROM drafts WHERE person_id = ? ORDER BY created_at DESC").all(person.id);
   const contacts = db.query("SELECT * FROM contacts WHERE person_id = ? ORDER BY sent_at DESC").all(person.id);
+  // Whatever the last Discover pass read for this company, so the drawer can
+  // show found addresses next to the pattern guesses without re-fetching.
+  const cached = startup.discovery ? (JSON.parse(startup.discovery) as DiscoveryReport) : null;
+
   return c.json({
     ...card,
     drafts,
     contacts,
     candidates: emailCandidates(person.name, startup.domain),
+    found: cached?.found ?? [],
+    discovery: cached
+      ? {
+          checkedAt: cached.checkedAt,
+          pages: cached.pages.length,
+          pagesOk: cached.pages.filter((p) => p.status >= 200 && p.status < 300).length,
+          github: cached.github,
+        }
+      : null,
     reasonDetail: card.reasons,
     groundLine: groundLine(profile, person, startup, card.reasons),
   });
 });
 
+/**
+ * The free Discover pass for one founder: read their company's own contact,
+ * about, team, privacy and press pages plus security.txt, and the author field
+ * of public GitHub commits when the site links an org. Every address keeps the
+ * URL it came from. A name match fills a blank email; it never overwrites one
+ * the user already picked.
+ */
+app.post("/api/people/:id/discover", async (c) => {
+  const found = personWithStartup(c.req.param("id"));
+  if (!found) return c.json({ error: "Not found" }, 404);
+  const { person, startup } = found;
+  const team = db.query("SELECT id, name FROM people WHERE startup_id = ?").all(startup.id) as {
+    id: string;
+    name: string;
+  }[];
+
+  const report = await discoverDomain(startup.domain, { people: team, founded: startup.founded });
+  db.query("UPDATE startups SET discovery = ?, discovery_at = ? WHERE id = ?").run(
+    JSON.stringify(report),
+    report.checkedAt,
+    startup.id,
+  );
+
+  const match = matchFoundToPeople(report.found, team).find((m) => m.personId === person.id) ?? null;
+  let saved: string | null = null;
+  if (match && !person.email) {
+    saved = match.hit.address;
+    db.query(
+      "UPDATE people SET email = ?, email_status = 'found', email_pattern = ?, email_source_url = ?, email_via = ?, email_checked_at = ? WHERE id = ?",
+    ).run(match.hit.address, match.confidence, match.hit.sourceUrl, match.hit.via, report.checkedAt, person.id);
+  }
+
+  return c.json({
+    found: report.found,
+    pages: report.pages,
+    github: report.github,
+    checkedAt: report.checkedAt,
+    match: match ? { address: match.hit.address, sourceUrl: match.hit.sourceUrl, via: match.hit.via, confidence: match.confidence, saved: Boolean(saved) } : null,
+  });
+});
+
 app.post("/api/people/:id/email", async (c) => {
-  const body = (await c.req.json()) as { email: string; status?: string; pattern?: string };
+  const body = (await c.req.json()) as { email: string; status?: string; pattern?: string; sourceUrl?: string };
   const email = (body.email ?? "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) return c.json({ error: "Not a valid email" }, 400);
-  db.query("UPDATE people SET email = ?, email_status = ?, email_pattern = ?, email_checked_at = ? WHERE id = ?").run(
+  db.query(
+    "UPDATE people SET email = ?, email_status = ?, email_pattern = ?, email_source_url = COALESCE(?, email_source_url), email_checked_at = ? WHERE id = ?",
+  ).run(
     email,
     body.status ?? "unknown",
     body.pattern ?? "manual",
+    body.sourceUrl ?? null,
     new Date().toISOString(),
     c.req.param("id"),
   );

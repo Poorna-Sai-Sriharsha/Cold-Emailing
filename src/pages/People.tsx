@@ -12,10 +12,13 @@ import {
   ExternalLink,
   Info,
   ShieldCheck,
+  RefreshCw,
+  Globe,
+  Github,
 } from "lucide-react";
 import type { Ctx } from "../App";
 import { api, post, relTime } from "../lib/api";
-import type { Candidate, PersonCard, PersonDetail, VerifyResult } from "../lib/types";
+import type { Candidate, DiscoverySummary, FoundAddress, PersonCard, PersonDetail, VerifyResult } from "../lib/types";
 import { Avatar, Button, Card, Drawer, Empty, ScoreRing, Row } from "../components/ui";
 
 export default function People({ ctx }: { ctx: Ctx }) {
@@ -293,14 +296,59 @@ function PersonDrawer({
   const [verifying, setVerifying] = useState<string | null>(null);
   const [verified, setVerified] = useState<Record<string, VerifyResult>>({});
   const [showCost, setShowCost] = useState(false);
+  const [found, setFound] = useState<FoundAddress[]>([]);
+  const [discovery, setDiscovery] = useState<DiscoverySummary | null>(null);
+  const [discovering, setDiscovering] = useState(false);
 
   useEffect(() => {
     if (!id) {
       setPerson(null);
       return;
     }
-    void api<PersonDetail>(`/api/people/${id}`).then(setPerson);
+    void api<PersonDetail>(`/api/people/${id}`).then((res) => {
+      setPerson(res);
+      setFound(res.found ?? []);
+      setDiscovery(res.discovery ?? null);
+    });
   }, [id]);
+
+  async function discover() {
+    if (!person) return;
+    setDiscovering(true);
+    try {
+      const res = await post<{
+        found: FoundAddress[];
+        pages: { status: number }[];
+        github: DiscoverySummary["github"];
+        checkedAt: string;
+        match: { address: string; sourceUrl: string; via: string; confidence: string; saved: boolean } | null;
+      }>(`/api/people/${person.id}/discover`, {});
+      setFound(res.found);
+      setDiscovery({
+        checkedAt: res.checkedAt,
+        pages: res.pages.length,
+        pagesOk: res.pages.filter((p) => p.status >= 200 && p.status < 300).length,
+        github: res.github,
+      });
+      if (res.match?.saved) {
+        setPerson({ ...person, email: res.match.address, emailStatus: "found", emailSourceUrl: res.match.sourceUrl });
+        ctx.notify(`Found ${res.match.address} on ${new URL(res.match.sourceUrl).host} — saved to this founder.`);
+      } else if (res.match) {
+        ctx.notify(`Found ${res.match.address} but kept the address already saved.`);
+      } else {
+        ctx.notify(
+          res.found.length
+            ? `${res.found.length} public addresses read, none matches this founder's name.`
+            : "No address is published on their public pages.",
+        );
+      }
+      void api<PersonDetail>(`/api/people/${person.id}`).then((fresh) => setDiscovery(fresh.discovery ?? null));
+    } catch (e) {
+      ctx.notify(e instanceof Error ? e.message : "Discover failed", "err");
+    } finally {
+      setDiscovering(false);
+    }
+  }
 
   async function verify(candidate: Candidate, smtp: boolean) {
     setVerifying(candidate.address);
@@ -314,16 +362,22 @@ function PersonDrawer({
     }
   }
 
-  async function useAddress(candidate: Candidate) {
+  async function useAddress(candidate: Candidate, sourceUrl?: string) {
     if (!person) return;
     const result = verified[candidate.address];
     await post(`/api/people/${person.id}/email`, {
       email: candidate.address,
-      status: result?.status ?? "unknown",
-      pattern: candidate.pattern,
+      status: result?.status ?? (sourceUrl ? "found" : "unknown"),
+      pattern: sourceUrl ? "discovered" : candidate.pattern,
+      sourceUrl,
     });
-    setPerson({ ...person, email: candidate.address, emailStatus: result?.status ?? "unknown" });
-    ctx.notify("Address saved to this founder.");
+    setPerson({
+      ...person,
+      email: candidate.address,
+      emailStatus: result?.status ?? (sourceUrl ? "found" : "unknown"),
+      emailSourceUrl: sourceUrl ?? null,
+    });
+    ctx.notify(sourceUrl ? "Address saved, with the page it came from." : "Address saved to this founder.");
   }
 
   return (
@@ -459,20 +513,95 @@ function PersonDrawer({
           <section>
             <h3 className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.09em] text-muted">
               <span>Email address</span>
-              <button className="text-[10.5px] normal-case tracking-normal text-forest" onClick={() => setShowCost((v) => !v)}>
-                how this is found
-              </button>
+              <span className="flex items-center gap-2.5">
+                <button className="text-[10.5px] normal-case tracking-normal text-forest" onClick={() => setShowCost((v) => !v)}>
+                  how this is found
+                </button>
+                <Button size="sm" variant="ghost" onClick={() => void discover()} disabled={discovering}>
+                  {discovering ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />} Discover
+                </Button>
+              </span>
             </h3>
 
             {person.email ? (
               <div className="mb-2 flex items-center gap-2 rounded-lg border border-forest/15 bg-forestsoft px-3 py-2">
                 <Mail size={13} className="text-forest" />
                 <span className="mono flex-1 truncate text-forest">{person.email}</span>
+                {person.emailSourceUrl ? (
+                  <a
+                    href={person.emailSourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="shrink-0 text-[10px] text-forest/80 hover:underline"
+                  >
+                    source ↗
+                  </a>
+                ) : null}
                 <span className="text-[10.5px] uppercase tracking-wide text-forest/70">{person.emailStatus}</span>
               </div>
             ) : null}
 
-            <div className="space-y-1.5">
+            <p className="mb-2 text-[11px] leading-relaxed text-faint">
+              {discovery
+                ? `Read ${discovery.pages} public pages (${discovery.pagesOk} answered)${
+                    discovery.github ? ` and ${discovery.github.commits} commits in ${discovery.github.org}` : ""
+                  } on ${new Date(discovery.checkedAt).toLocaleDateString("en-IN", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}. ${found.length} ${found.length === 1 ? "address" : "addresses"} found, each with its source.`
+                : "Nothing read yet. Discover fetches their contact, about, team, privacy and press pages, security.txt, and public GitHub commits — free, no keys."}
+            </p>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="min-w-0">
+                <h4 className="mb-1.5 flex items-center gap-1 text-[10.5px] uppercase tracking-[0.08em] text-faint">
+                  <Globe size={10} /> Found — public sources
+                </h4>
+                {found.length ? (
+                  <div className="space-y-1.5">
+                    {found.slice(0, 12).map((f) => (
+                      <div key={f.address} className="rounded-lg border border-line bg-surface px-2.5 py-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="mono min-w-0 flex-1 break-all text-[11px] leading-snug text-ink2">
+                            {f.address}
+                          </span>
+                          <span className={f.nearName ? "chip chip-green" : "chip"}>
+                            {f.via === "github" ? <Github size={9} /> : null}
+                            {f.nearName ? "named" : f.role ? "team" : f.via}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center gap-1.5">
+                          <a
+                            href={f.sourceUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mono flex-1 truncate text-[10px] text-forest hover:underline"
+                          >
+                            {f.sourceLabel} ↗
+                          </a>
+                          <button
+                            className="text-[10.5px] text-forest"
+                            onClick={() =>
+                              void useAddress({ address: f.address, pattern: f.via, rank: 0, note: "found" }, f.sourceUrl)
+                            }
+                          >
+                            Use
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="rounded-lg border border-dashed border-line px-2.5 py-3 text-[11px] leading-relaxed text-faint">
+                    Nothing is published for this founder. The pattern guesses on the right are still available.
+                  </p>
+                )}
+              </div>
+
+              <div className="min-w-0">
+                <h4 className="mb-1.5 text-[10.5px] uppercase tracking-[0.08em] text-faint">Pattern guesses</h4>
+                <div className="space-y-1.5">
               {person.candidates.map((c) => {
                 const result = verified[c.address];
                 return (
@@ -517,6 +646,8 @@ function PersonDrawer({
                   </div>
                 );
               })}
+                </div>
+              </div>
             </div>
 
             {showCost ? (
@@ -526,6 +657,7 @@ function PersonDrawer({
                 </div>
                 <div className="divide-y divide-line2">
                   {[
+                    { step: "Discover pass (this app)", per1000: "$0" },
                     { step: "Pattern guess (this app)", per1000: "$0" },
                     { step: "MX / DNS check (this app)", per1000: "$0" },
                     { step: "SMTP probe (needs port 25)", per1000: "$0" },

@@ -16,5 +16,5 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["server", "worker", "scripts", "src", "vite.config.ts", "dev.ts"]
+  "include": ["server", "worker", "shared", "scripts", "src", "vite.config.ts", "dev.ts"]
 }

@@ -88,7 +88,9 @@ This is the difference between a dataset that is finished and a dataset that is 
 
 ## Email-finding method
 
-Four layers, cheapest first. The app implements the first three live; the fourth is the paid backstop I would add at volume.
+Five layers, cheapest first. Everything except the paid verifier runs live today.
+
+**0. The Discover pass (free).** Before guessing, read what the company already publishes. Nine pages per company — home, `/contact`, `/contact-us`, `/about`, `/team`, `/privacy`, `/privacy-policy`, `/press`, `/.well-known/security.txt` — plus the author field of commits in the GitHub org the site links to. Each address keeps the exact URL it came from, and it is attached to a founder only when the name lines up. Team inboxes are marked and never assigned to a person. This is the layer that answers “find emails that are not sitting on a listing page”.
 
 **1. Pattern generation (free).** From a name and a company domain, generate the conventions Indian companies actually use, ranked by how often they appear: `first@`, `first.last@`, `flast@`, `firstlast@`, `f.last@`, `last@`, plus the underscore and dash variants — eight candidates per founder. Free, instant, and wrong maybe half the time on its own. The app labels each one "pattern guess, not verified" until a check runs.
 
@@ -101,7 +103,27 @@ Four layers, cheapest first. The app implements the first three live; the fourth
 
 **4. Paid verification (the backstop).** For anything that survives, a bulk verifier gives a bounce-grade verdict for about $0.0004 an address. The only definitive proof of an address is a send that does not bounce, which is why the first message to a new domain should be low volume and watched.
 
-### The sample I actually ran
+### The sample I actually ran (the whole dataset)
+
+On 6 December 2026 I ran the Discover pass across all 148 startups with `bun run scripts/discover.ts`: 1,332 page requests, 557 answered, 42 unreachable, the rest blocked or absent. It produced **403 distinct addresses in 100 of the 148 companies** — 240 person-like, 163 team inboxes — in **169 seconds for ₹0**.
+
+Where they came from: contact pages 109, home pages 109, privacy policies 88, GitHub commits 73, about 10, press 8, security.txt 5, team 1.
+
+| Measure | Result |
+| --- | --- |
+| Startups scanned | 148 |
+| Pages requested / answered / unreachable | 1,332 / 557 / 42 |
+| Addresses found | 403 |
+| Person-like / team inboxes | 240 / 163 |
+| Companies with at least one address | 100 |
+| GitHub orgs / commits read | 21 / 231 |
+| **Founders matched by name** | **2 of 292** |
+
+**That last row is the finding, not a failure of the crawler.** Two thirds of these companies publish a contactable address; almost none publish the founder's. What is published is `support@`, `grievance@` or a compliance officer's mailbox, which is exactly why pattern generation and domain verification still exist in this product. The two founders who were reachable this way came from GitHub commit authors, found by reading `.patch` files with `?until=<founding year>` — old commits written by founders, invisible in the API's latest-commits feed and free of the 60-requests-an-hour unauthenticated quota.
+
+The pass is honest about the edges: Zerodha, Eternal (Zomato), Digantara and Bira 91 answer nothing to an automated fetch (0 of 9 pages), and the report records that instead of showing an empty success.
+
+### The MX sample I actually ran
 
 On 5 December 2026 I ran the live checker against the first founder of the first fourteen startups in the dataset. Each founder produces eight candidates, so that is 112 addresses generated and checked against fourteen domains. No personal addresses are reproduced here, only the domain and the verdict.
 
@@ -130,6 +152,7 @@ The mailbox-level half did not complete here and the tool says so instead of pre
 
 | Step | Per address | Per 1,000 | Note |
 | --- | --- | --- | --- |
+| Discover pass | $0 | **$0** | This app: 148 companies in 169 s |
 | Pattern generation | $0 | **$0** | This app |
 | MX and DNS check | $0 | **$0** | Public DNS, no quota |
 | SMTP probe | $0 | **$0** | Needs a VPS with port 25 open, about $5 a month flat |

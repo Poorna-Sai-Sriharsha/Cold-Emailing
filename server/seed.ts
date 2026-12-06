@@ -15,7 +15,16 @@ type SeedStartup = {
   about: string;
   hook: string;
   source?: { url: string; status: number; title: string; fetchedAt: string };
-  people: { name: string; role: string; mention?: string; mentionUrl?: string }[];
+  discovery?: unknown;
+  discoveryAt?: string;
+  people: {
+    name: string;
+    role: string;
+    mention?: string;
+    mentionUrl?: string;
+    email?: string;
+    emailSource?: { url: string; via: string; at: string };
+  }[];
 };
 
 const slug = (s: string) =>
@@ -34,22 +43,30 @@ export function seedDatabase() {
 
   const upsertStartup = db.query(`
     INSERT INTO startups (id, name, domain, city, sector, stage, founded, size, hiring, tags, about, hook,
-                           source_url, source_title, source_status, source_fetched_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           source_url, source_title, source_status, source_fetched_at, discovery, discovery_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name, domain = excluded.domain, city = excluded.city, sector = excluded.sector,
       stage = excluded.stage, founded = excluded.founded, size = excluded.size, hiring = excluded.hiring,
       tags = excluded.tags, about = excluded.about, hook = excluded.hook,
       source_url = excluded.source_url, source_title = excluded.source_title,
-      source_status = excluded.source_status, source_fetched_at = excluded.source_fetched_at
+      source_status = excluded.source_status, source_fetched_at = excluded.source_fetched_at,
+      discovery = COALESCE(excluded.discovery, startups.discovery),
+      discovery_at = COALESCE(excluded.discovery_at, startups.discovery_at)
   `);
 
   // People are only inserted; user-edited email fields are never overwritten.
+  // An address found by the Discover pass fills a blank, and never replaces a
+  // choice the user already made.
   const upsertPerson = db.query(`
-    INSERT INTO people (id, startup_id, name, role, mention, mention_url)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO people (id, startup_id, name, role, mention, mention_url, email, email_status, email_source_url, email_via)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET startup_id = excluded.startup_id, name = excluded.name, role = excluded.role,
-      mention = excluded.mention, mention_url = excluded.mention_url
+      mention = excluded.mention, mention_url = excluded.mention_url,
+      email = COALESCE(people.email, excluded.email),
+      email_status = CASE WHEN people.email IS NULL THEN excluded.email_status ELSE people.email_status END,
+      email_source_url = COALESCE(people.email_source_url, excluded.email_source_url),
+      email_via = COALESCE(people.email_via, excluded.email_via)
   `);
 
   let startups = 0;
@@ -73,10 +90,23 @@ export function seedDatabase() {
         s.source?.title ?? null,
         s.source?.status ?? null,
         s.source?.fetchedAt ?? null,
+        s.discovery ? JSON.stringify(s.discovery) : null,
+        s.discoveryAt ?? null,
       );
       startups++;
       for (const p of s.people) {
-        upsertPerson.run(`${s.id}:${slug(p.name)}`, s.id, p.name, p.role, p.mention ?? null, p.mentionUrl ?? null);
+        upsertPerson.run(
+          `${s.id}:${slug(p.name)}`,
+          s.id,
+          p.name,
+          p.role,
+          p.mention ?? null,
+          p.mentionUrl ?? null,
+          p.email ?? null,
+          p.email ? "found" : "unknown",
+          p.emailSource?.url ?? null,
+          p.emailSource?.via ?? null,
+        );
         people++;
       }
     }

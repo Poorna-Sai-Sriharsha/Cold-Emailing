@@ -18,6 +18,7 @@ import { buildDraft, checkEmail, groundLine, aiLine, buildContext, renderTemplat
 import { parseCsv, mapLeads } from "../server/csv.ts";
 import { parseCv } from "../server/extract.ts";
 import { emailCandidates, verifyEmail, EMAIL_COST_MODEL } from "./emailfind.ts";
+import { discoverDomain, matchFoundToPeople, type DiscoveryReport } from "../shared/discover.ts";
 
 /* ------------------------------------------------------------------ types */
 
@@ -142,13 +143,15 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE TABLE IF NOT EXISTS startups (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, domain TEXT NOT NULL, city TEXT, sector TEXT,
-  stage TEXT, founded INTEGER, size TEXT, hiring INTEGER DEFAULT 0, tags TEXT DEFAULT '[]',
-  about TEXT, hook TEXT, source_url TEXT, source_title TEXT, source_status INTEGER, source_fetched_at TEXT
+  stage TEXT, founded INTEGER,   size TEXT, hiring INTEGER DEFAULT 0, tags TEXT DEFAULT '[]',
+  about TEXT, hook TEXT, source_url TEXT, source_title TEXT, source_status INTEGER, source_fetched_at TEXT,
+  discovery TEXT, discovery_at TEXT
 );
 CREATE TABLE IF NOT EXISTS people (
   id TEXT PRIMARY KEY, startup_id TEXT NOT NULL, name TEXT NOT NULL, role TEXT, email TEXT,
   email_status TEXT DEFAULT 'unknown', email_pattern TEXT, email_checked_at TEXT,
-  source TEXT DEFAULT 'dataset', mention TEXT, mention_url TEXT
+  source TEXT DEFAULT 'dataset', mention TEXT, mention_url TEXT,
+  email_source_url TEXT, email_via TEXT
 );
 CREATE TABLE IF NOT EXISTS profile (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL);
@@ -199,6 +202,17 @@ async function ensureReady(env: Bindings) {
       for (const statement of SCHEMA.split(/;\s*\n/).map((s) => s.trim()).filter(Boolean)) {
         await env.DB.prepare(statement).run();
       }
+      // CREATE TABLE IF NOT EXISTS leaves an existing table alone, so columns
+      // added later are applied one at a time.
+      for (const [table, column, ddl] of [
+        ["people", "email_source_url", "TEXT"],
+        ["people", "email_via", "TEXT"],
+        ["startups", "discovery", "TEXT"],
+        ["startups", "discovery_at", "TEXT"],
+      ] as const) {
+        const cols = await rows<{ name: string }>(env, `PRAGMA table_info(${table})`);
+        if (!cols.some((x) => x.name === column)) await run(env, `ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+      }
       const version = String((dataset as any).meta?.version ?? "2026.12");
       const seeded = await row<{ value: string }>(env, "SELECT value FROM app_meta WHERE key = 'dataset_version'");
       if (seeded?.value === version) return;
@@ -208,32 +222,48 @@ async function ensureReady(env: Bindings) {
         id: string; name: string; domain: string; city: string; sector: string; stage: string; founded: number;
         size: string; hiring: boolean; tags: string[]; about: string; hook: string;
         source?: { url: string; status: number; title: string; fetchedAt: string };
-        people: { name: string; role: string; mention?: string; mentionUrl?: string }[];
+        discovery?: unknown;
+        discoveryAt?: string;
+        people: {
+          name: string; role: string; mention?: string; mentionUrl?: string;
+          email?: string; emailSource?: { url: string; via: string; at: string };
+        }[];
       }[]) {
         statements.push(
           env.DB.prepare(
             `INSERT INTO startups (id, name, domain, city, sector, stage, founded, size, hiring, tags, about, hook,
-                                   source_url, source_title, source_status, source_fetched_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                   source_url, source_title, source_status, source_fetched_at, discovery, discovery_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(id) DO UPDATE SET
                name = excluded.name, domain = excluded.domain, city = excluded.city, sector = excluded.sector,
                stage = excluded.stage, founded = excluded.founded, size = excluded.size, hiring = excluded.hiring,
                tags = excluded.tags, about = excluded.about, hook = excluded.hook,
                source_url = excluded.source_url, source_title = excluded.source_title,
-               source_status = excluded.source_status, source_fetched_at = excluded.source_fetched_at`,
+               source_status = excluded.source_status, source_fetched_at = excluded.source_fetched_at,
+               discovery = COALESCE(excluded.discovery, startups.discovery),
+               discovery_at = COALESCE(excluded.discovery_at, startups.discovery_at)`,
           ).bind(
             s.id, s.name, s.domain, s.city, s.sector, s.stage, s.founded, s.size, s.hiring ? 1 : 0,
             JSON.stringify(s.tags ?? []), s.about, s.hook,
             s.source?.url ?? null, s.source?.title ?? null, s.source?.status ?? null, s.source?.fetchedAt ?? null,
+            s.discovery ? JSON.stringify(s.discovery) : null, s.discoveryAt ?? null,
           ),
         );
         for (const p of s.people) {
           statements.push(
             env.DB.prepare(
-              `INSERT INTO people (id, startup_id, name, role, mention, mention_url) VALUES (?, ?, ?, ?, ?, ?)
+              `INSERT INTO people (id, startup_id, name, role, mention, mention_url, email, email_status, email_source_url, email_via)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET startup_id = excluded.startup_id, name = excluded.name,
-                 role = excluded.role, mention = excluded.mention, mention_url = excluded.mention_url`,
-            ).bind(`${s.id}:${slug(p.name)}`, s.id, p.name, p.role, p.mention ?? null, p.mentionUrl ?? null),
+                 role = excluded.role, mention = excluded.mention, mention_url = excluded.mention_url,
+                 email = COALESCE(people.email, excluded.email),
+                 email_status = CASE WHEN people.email IS NULL THEN excluded.email_status ELSE people.email_status END,
+                 email_source_url = COALESCE(people.email_source_url, excluded.email_source_url),
+                 email_via = COALESCE(people.email_via, excluded.email_via)`,
+            ).bind(
+              `${s.id}:${slug(p.name)}`, s.id, p.name, p.role, p.mention ?? null, p.mentionUrl ?? null,
+              p.email ?? null, p.email ? "found" : "unknown", p.emailSource?.url ?? null, p.emailSource?.via ?? null,
+            ),
           );
         }
       }
@@ -441,6 +471,8 @@ function personCard(person: any, startup: any, profile: Profile) {
     role: person.role,
     email: person.email,
     emailStatus: person.email_status,
+    emailSourceUrl: person.email_source_url ?? null,
+    emailVia: person.email_via ?? null,
     source: person.source ?? "dataset",
     score,
     reasons,
@@ -777,24 +809,77 @@ app.get("/api/people/:id", async (c) => {
   const drafts = await rows<any>(env, "SELECT * FROM drafts WHERE person_id = ? ORDER BY created_at DESC", person.id);
   const contacts = await rows<any>(env, "SELECT * FROM contacts WHERE person_id = ? ORDER BY sent_at DESC", person.id);
 
+  const cached = startup.discovery ? (JSON.parse(startup.discovery) as DiscoveryReport) : null;
+
   return c.json({
     ...card,
     drafts,
     contacts,
     candidates: emailCandidates(person.name, startup.domain),
+    found: cached?.found ?? [],
+    discovery: cached
+      ? {
+          checkedAt: cached.checkedAt,
+          pages: cached.pages.length,
+          pagesOk: cached.pages.filter((p) => p.status >= 200 && p.status < 300).length,
+          github: cached.github,
+        }
+      : null,
     reasonDetail: card.reasons,
     groundLine: groundLine(profile, person, startup, card.reasons),
   });
 });
 
+/**
+ * The free Discover pass for one founder. Workers can fetch pages fine; the
+ * GitHub API is unauthenticated, so a rate limit is reported rather than hidden.
+ * Every address keeps the URL it was read from, and a name match only fills a
+ * blank email.
+ */
+app.post("/api/people/:id/discover", async (c) => {
+  const env = c.env;
+  const found = await personWithStartup(env, c.req.param("id"));
+  if (!found) return c.json({ error: "Not found" }, 404);
+  const { person, startup } = found;
+  const team = await rows<{ id: string; name: string }>(env, "SELECT id, name FROM people WHERE startup_id = ?", startup.id);
+
+  const report = await discoverDomain(startup.domain, { people: team, founded: startup.founded });
+  await run(
+    env,
+    "UPDATE startups SET discovery = ?, discovery_at = ? WHERE id = ?",
+    JSON.stringify(report), report.checkedAt, startup.id,
+  );
+
+  const match = matchFoundToPeople(report.found, team).find((m) => m.personId === person.id) ?? null;
+  let saved: string | null = null;
+  if (match && !person.email) {
+    saved = match.hit.address;
+    await run(
+      env,
+      "UPDATE people SET email = ?, email_status = 'found', email_pattern = ?, email_source_url = ?, email_via = ?, email_checked_at = ? WHERE id = ?",
+      match.hit.address, match.confidence, match.hit.sourceUrl, match.hit.via, report.checkedAt, person.id,
+    );
+  }
+
+  return c.json({
+    found: report.found,
+    pages: report.pages,
+    github: report.github,
+    checkedAt: report.checkedAt,
+    match: match
+      ? { address: match.hit.address, sourceUrl: match.hit.sourceUrl, via: match.hit.via, confidence: match.confidence, saved: Boolean(saved) }
+      : null,
+  });
+});
+
 app.post("/api/people/:id/email", async (c) => {
-  const body = (await c.req.json()) as { email: string; status?: string; pattern?: string };
+  const body = (await c.req.json()) as { email: string; status?: string; pattern?: string; sourceUrl?: string };
   const email = (body.email ?? "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) return c.json({ error: "Not a valid email" }, 400);
   await run(
     c.env,
-    "UPDATE people SET email = ?, email_status = ?, email_pattern = ?, email_checked_at = ? WHERE id = ?",
-    email, body.status ?? "unknown", body.pattern ?? "manual", new Date().toISOString(), c.req.param("id"),
+    "UPDATE people SET email = ?, email_status = ?, email_pattern = ?, email_source_url = COALESCE(?, email_source_url), email_checked_at = ? WHERE id = ?",
+    email, body.status ?? "unknown", body.pattern ?? "manual", body.sourceUrl ?? null, new Date().toISOString(), c.req.param("id"),
   );
   return c.json({ ok: true, email });
 });

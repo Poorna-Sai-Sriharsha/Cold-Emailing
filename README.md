@@ -125,6 +125,7 @@ flowchart TB
 | Data | `server/db.ts`, `worker/index.ts` | Schema, migrations, settings and profile access |
 | Matching | `server/match.ts` | Score and reasons from profile × startup, plus the ranking |
 | Composing | `server/compose.ts` | Template rendering, grounded opener, optional model, email checks |
+| Email discovery | `shared/discover.ts`, `scripts/discover.ts` | Free Discover pass: nine public pages plus GitHub commit authors, every address with its source URL; dataset run writes `data/discovery.json` |
 | Email finding | `server/emailfind.ts`, `worker/emailfind.ts` | Pattern generation, MX (node:dns or DNS-over-HTTPS), SMTP probe |
 | Sending | `server/mailer.ts`, `worker/index.ts` | Guardrail, nodemailer or capture, pixel, click and unsubscribe links |
 | Extraction | `server/extract.ts` | CV text → structured profile facts |

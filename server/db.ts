@@ -139,6 +139,12 @@ ensureColumn("startups", "source_status", "INTEGER");
 ensureColumn("startups", "source_fetched_at", "TEXT");
 ensureColumn("people", "mention", "TEXT");
 ensureColumn("people", "mention_url", "TEXT");
+/* Provenance for an address the Discover pass read off a public page or a
+   GitHub commit: the exact URL it came from, and which channel found it. */
+ensureColumn("people", "email_source_url", "TEXT");
+ensureColumn("people", "email_via", "TEXT");
+ensureColumn("startups", "discovery", "TEXT");
+ensureColumn("startups", "discovery_at", "TEXT");
 
 /* ------------------------------------------------------------------ types */
 

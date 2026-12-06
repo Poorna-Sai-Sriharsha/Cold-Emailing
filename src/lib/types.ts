@@ -86,6 +86,8 @@ export type PersonCard = {
   role: string;
   email: string | null;
   emailStatus: string;
+  emailSourceUrl?: string | null;
+  emailVia?: string | null;
   score: number;
   reasons: Reason[];
   background?: {
@@ -122,10 +124,30 @@ export type Draft = {
 
 export type Candidate = { address: string; pattern: string; rank: number; note: string };
 
+/** An address read off a public page or a GitHub commit, with its source URL. */
+export type FoundAddress = {
+  address: string;
+  via: "page" | "github";
+  sourceUrl: string;
+  sourceLabel: string;
+  role: boolean;
+  authorName?: string;
+  nearName?: string;
+};
+
+export type DiscoverySummary = {
+  checkedAt: string;
+  pages: number;
+  pagesOk: number;
+  github: { org: string; repos: number; commits: number; rateLimited: boolean } | null;
+};
+
 export type PersonDetail = PersonCard & {
   drafts: { id: string; subject: string; status: string; created_at: string }[];
   contacts: { id: string; status: string; sent_at: string; actual_to: string }[];
   candidates: Candidate[];
+  found: FoundAddress[];
+  discovery: DiscoverySummary | null;
   groundLine: { text: string; used: string[] };
 };
 

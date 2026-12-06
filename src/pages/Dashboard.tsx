@@ -198,11 +198,11 @@ export default function Dashboard({ ctx }: { ctx: Ctx }) {
             </div>
             <p className="mt-2 text-[12.5px] leading-relaxed text-ink2">
               {boot.dataset.startups} startups and {boot.dataset.founders} founders, curated by hand from company pages,
-              funding coverage and founder interviews. No scraping.
+              funding coverage and founder interviews. Public pages only — no logins, no purchased lists.
             </p>
             <p className="mt-2 text-[11.5px] leading-relaxed text-faint">
-              Emails are never stored as fact — the tool generates candidates from name and domain, then checks the
-              domain's MX records live.
+              Emails are either read from the company's own public pages and commit history (the exact URL is kept
+              beside every one) or generated from name and domain. Nothing is called verified until a check runs.
             </p>
           </Card>
         </div>

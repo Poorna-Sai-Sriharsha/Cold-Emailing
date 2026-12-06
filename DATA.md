@@ -126,7 +126,37 @@ Both are idempotent and both are silent about credentials because there are none
 
 ## 4. How founder emails are found
 
-Four layers, cheapest first. The app implements the first three live.
+Five layers, cheapest first. Everything except the paid verifier runs live.
+
+**0. The Discover pass (free, built).** Before guessing anything, read what the company already publishes. For every company the app fetches nine pages — home, `/contact`, `/contact-us`, `/about`, `/team`, `/privacy`, `/privacy-policy`, `/press` and `/.well-known/security.txt` — and then the author field of commits in the public GitHub org the site links to. Addresses come out of `mailto:` links and page text; every one keeps the exact URL it was read from. A founder is credited with an address only when the name lines up: in the local part, in the text next to the address, or as the commit author. Team inboxes (`hello@`, `grievance@`, `compliance@`) are marked as such and never attached to a person.
+
+### The discovery run — all 148 startups, live
+
+On 6 December 2026, `bun run scripts/discover.ts` ran the pass over the whole dataset. No personal addresses are reproduced in this document; the app shows each one with its source URL.
+
+| Measure | Result |
+| --- | --- |
+| Startups scanned | **148** |
+| Pages requested | **1,332** (9 per company) |
+| Pages answered (2xx) | **557** |
+| Pages unreachable (timeout / DNS) | **42** |
+| Pages blocked or absent (403 / 404 / 429 / 5xx) | **733** |
+| Distinct addresses found | **403** |
+| Person-like addresses | **240** |
+| Team inboxes | **163** |
+| Startups with at least one address | **100 of 148 (68%)** |
+| GitHub orgs discovered | **21** |
+| Commits read (API + `.patch`) | **231** |
+| Addresses from commit authors | **73** |
+| **Founders name-matched** | **2 of 292** |
+| Wall time | **169 s** |
+| Cost | **₹0** |
+
+Where the addresses came from: contact 109, home page 109, privacy policy 88, GitHub 73, about 10, press 8, security.txt 5, team 1.
+
+**The honest headline: 403 addresses, 2 founders.** Two thirds of these companies do publish a contactable address, but it is a support desk or a grievance officer named under a privacy policy — not the founder. Exactly two founders had a personal address discoverable this way (both from GitHub commit author fields, both on gmail). That is the real shape of the problem: the address you want is almost never the one that is published. It is the reason the pattern + MX path below still exists, and the reason the UI shows found addresses and generated candidates side by side instead of hiding one behind the other.
+
+Two details worth recording. Zerodha, Eternal (Zomato), Digantara and Bira 91 answer no page to an automated fetch at all — 0 of 9 — and the report says so rather than showing an empty success. And GitHub's unauthenticated API allows 60 requests an hour, which one full run exhausts; the pass therefore reads commit `.patch` files (served by github.com, no quota) and uses `?until=<founding year>` to look at the commits founders actually wrote, which are years old and invisible in the latest-commits feed. That fallback produced both of the founder matches.
 
 **1. Pattern generation (free).** From `name + company domain`, generate the conventions Indian companies actually use:
 
@@ -152,7 +182,7 @@ Eight candidates per founder, ranked by observed frequency. Free, instant, and w
 
 **4. Paid verification (the backstop).** For anything that survives, a bulk verifier gives a bounce-grade verdict at about $0.0004 an address. The only definitive proof of an address is a send that does not bounce, so the first message to a new domain should be low volume and monitored.
 
-### The sample I actually ran (14 founders, live)
+### The MX sample I actually ran (14 domains, live)
 
 On 5 December 2026 I ran the checker against the first founder of the first fourteen startups in the dataset. Eight candidates each, so 112 generated addresses, checked against fourteen domains. No personal addresses are reproduced here — only the domain and the verdict.
 
@@ -181,6 +211,7 @@ The mailbox half did not complete here, and the tool says so rather than pretend
 
 | Step | Cost per address | Per 1,000 | Notes |
 | --- | --- | --- | --- |
+| Discover pass (148 startups in 169 s) | $0 | **$0** | This app, no key, no quota |
 | Pattern generation | $0 | **$0** | This app |
 | MX / DNS check | $0 | **$0** | Public DNS, no quota |
 | SMTP RCPT probe | $0 | **$0** | Needs a VPS with port 25 open (~$5/mo flat) |

@@ -17,6 +17,8 @@ export type StartupRow = {
   source_title?: string | null;
   source_status?: number | null;
   source_fetched_at?: string | null;
+  discovery?: string | null;
+  discovery_at?: string | null;
 };
 
 export type PersonRow = {
@@ -28,6 +30,8 @@ export type PersonRow = {
   email_status: string;
   email_pattern: string | null;
   email_checked_at: string | null;
+  email_source_url?: string | null;
+  email_via?: string | null;
   source?: string | null;
   mention?: string | null;
   mention_url?: string | null;
