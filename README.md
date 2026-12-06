@@ -44,7 +44,7 @@ Credentials are stored in `data/app.db` (gitignored) and are **per install, not 
 | A second account is refused | `POST /api/auth/register` with `reviewer-check@example.com`, on production and preview | `409 {"error":"This workspace already has an account. Sign in instead."}` |
 | The sample account signs in | `POST /api/auth/login` with `poorna@example.com` | `200` on both environments; the app provisions that sample account on first sign-in |
 | A hosted send is captured | `scripts/smoke-hosted.sh` against production (32/32) | contact `transport: "captured"`, `.eml` download `200` and starts with `To: ` |
-| A local send is delivered | Settings → Gmail SMTP → Send, guardrail on | `ok: true, transport: "smtp"`; contact `to: phtkgmz@gmail.com`, `intended: nishchay@myjar.app`, `status: sent`, `error: null` |
+| A local send is delivered | Settings → Gmail SMTP → Send, guardrail on, twice | `ok: true, transport: "smtp"`; contact `to: phtkgmz@gmail.com`, `intended: n••••@myjar.app` (masked), `status: sent`, `error: null` |
 
 ---
 
@@ -75,7 +75,7 @@ Each arrow is a real transition in the product, not a menu item: the profile is 
 
 | Screen | What it does |
 | --- | --- |
-| **Account** | Sign up or sign in. One workspace per install, PBKDF2 password hashing, HttpOnly session cookie, every `/api` route closed without it. |
+| **Account** | Sign in — the first account created owns the install. PBKDF2 password hashing, HttpOnly session cookie, every `/api` route closed without it. |
 | **Your profile** | Upload a CV (PDF, DOCX or TXT) or type. Facts are extracted by the app itself into education, roles, skills, interests, target sectors, cities and stage. No model, no API key, nothing sent to a third party. |
 | **Find people** | All 292 founders ranked by a score built only from facts you share, with the reason and its point value shown. Filter by sector, city, stage, hiring and score. Import your own leads from a CSV. |
 | **Profile view** | The founder, the company, what they build, what stands out, every match reason with its evidence, the founder's background (see below), eight email candidates with live checks, and their contact history. |
@@ -109,13 +109,15 @@ Every image below is from a single pass on 6 December 2026 against the local bui
 
 ![Sent through the guardrail](docs/screenshots/06-sent.png)
 
-**6. The tracker.** The same message as sent — `To phtkgmz@gmail.com (intended misbah@myjar.app) · via smtp` — with its timeline, the manual reply/bounce controls and the follow-up button.
+**6. The tracker.** The same message as sent — `To phtkgmz@gmail.com (intended m••••@myjar.app) · via smtp` — with its timeline, the manual reply/bounce controls and the follow-up button.
 
 ![Outreach](docs/screenshots/07-outreach.png)
 
 **7. Settings.** The guardrail switch, the test inbox it redirects to, the daily cap and gap, and SMTP reported as configured.
 
 ![Settings](docs/screenshots/08-settings.png)
+
+**A note on the address in screen 6.** The tracker prints the candidate the tool generated for that founder in its `intended` column — a pattern guess from the name and the company domain, which is how the tool labels guesses everywhere. It is not an address copied from any page, and no address of any kind is stored in this repository: `data/startups.json` carries none, `DATA.md` masks the sample it shows, and an address pass writes to a gitignored file.
 
 ---
 
@@ -390,7 +392,7 @@ Everything below was run on 5 and 6 December 2026. Nothing here is an estimate.
 | **Delivered to a real inbox (Gmail SMTP, twice)** | local build, `smtp.gmail.com:587` with an app password, guardrail on, two drafts sent from the UI | both accepted, no error: contact `to phtkgmz@gmail.com`, `intended nishchay@myjar.app` at 18:42:01Z and `intended misbah@myjar.app` at 18:59:12Z, `status: sent`, `transport: "smtp"`, `error: null` |
 | The guardrail, as the user sees it | the same run, screens 5 and 6 | "Guardrail redirected this to phtkgmz@gmail.com instead of misbah@myjar.app." — and the founder's address appears only in the `intended` column of the tracker |
 | Hosted CV extraction | `POST /api/profile/parse` with a one-page PDF on the preview | 331 characters read, six skills extracted |
-| **Clean clone** | `git clone` → `bun install --frozen-lockfile` → typecheck, build, worker build → `bun run start` → smoke | 172 packages, 0 errors, **29/29** on a brand-new database |
+| **Clean clone, README setup** | `git clone` → `bun install --frozen-lockfile` → typecheck, build, worker build → `bun run start` on port 3009 with an empty `DB_PATH` → smoke | 54 tracked files, every step clean, app served `200`, **30/30** on a brand-new database |
 | Production deployment | `curl` on the published URL | HTML 200, CSS 200, JS 200, SPA route 200, `/api/bootstrap` 401 without a session |
 | Live founder-email sample | 14 founders, first founder of 14 startups | 14/14 domains accept mail (1–8 MX hosts), 112 candidates |
 | Dataset provenance | `bun run scripts/enrich.ts`, `scripts/enrich-founders.ts` | 132/148 rows with a readable source page (16 documented failures), 26 team pages read, 48 founder quotes |

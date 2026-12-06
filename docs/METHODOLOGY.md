@@ -286,6 +286,8 @@ What took the most time was not the layout. It was the three states that are eas
 
 The founder view is a centred card, not a side panel, because a side panel at 840px squeezes the list into a strip. Testing it produced the one real bug worth reporting: the card is `position: fixed`, and a fixed element inside an animated ancestor is positioned against that ancestor, so the backdrop dimmed the list while the card itself sat thousands of pixels down the page. Portalling it to `document.body` fixed it, and the measurement that proves it is in the README (840×718 at top 31 inside a 1200×780 viewport; 366×718 inside 390×780).
 
+Every screen described here is in the README as a screenshot from one uninterrupted pass on 6 December 2026 — background, ranked list, founder card, draft, guardrail redirect, tracker and settings — taken on the local build after a real delivery through Gmail SMTP ([the run, screen by screen](https://github.com/Poorna-Sai-Sriharsha/Cold-Emailing#2a-one-real-run-screen-by-screen)). The images are captures of that session rather than mock-ups, and they are the same messages whose contact rows are quoted above.
+
 ### One account, and what a send actually does
 
 The product is a tool for one job-seeker, not a multi-tenant SaaS, so a workspace belongs to its first user and there is no second sign-up. On the hosted link that means a reviewer cannot register; they sign in with the sample account shown on the screen (`poorna@example.com` / `password123`), which the app provisions on first use. A second registration is refused with `409 This workspace already has an account. Sign in instead.` — I chose that over a fake "team" model I would have had to build and could not have justified in the time.
